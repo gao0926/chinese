@@ -1,11 +1,11 @@
 import { speak } from '../lib/speech';
 
-function PinyinGroups({ groups, cap, renderItem, emptyText }) {
+function PinyinGroups({ groups, cap, renderItem, emptyText, onBadge }) {
   return groups.map(({ py, ...rest }) => {
     const items = (rest.words || rest.chars).slice(0, cap);
     return (
       <div className="word-group" key={py}>
-        <span className="py-badge" onClick={() => speak(py)}>{py}</span>
+        <span className="py-badge" onClick={() => onBadge(py)}>{py}</span>
         <div className="chips">
           {items.length === 0
             ? <span className="empty-note">{emptyText}</span>
@@ -22,6 +22,13 @@ export default function InfoCard({ info, onSelect }) {
     wordGroups, homophones, similar, sameRadical,
   } = info;
 
+  /* 朗读某个读音：单字 TTS 只会读默认音，用该读音的组词带出正确发音 */
+  const speakReading = (py) => {
+    const group = wordGroups.find((g) => g.py === py);
+    const word = group && [...group.words].sort((a, b) => a.length - b.length)[0];
+    speak(word || char);
+  };
+
   const charChip = (extraClass, bg) => (c) => (
     <span
       key={c}
@@ -37,7 +44,7 @@ export default function InfoCard({ info, onSelect }) {
         <div className="big-char">{char}</div>
         <div className="pinyins">
           {pinyins.map((py) => (
-            <span className="pinyin" key={py} onClick={() => speak(char)}>{py}</span>
+            <span className="pinyin" key={py} onClick={() => speakReading(py)}>{py}</span>
           ))}
         </div>
       </div>
@@ -66,6 +73,7 @@ export default function InfoCard({ info, onSelect }) {
             <PinyinGroups
               groups={wordGroups}
               cap={8}
+              onBadge={speakReading}
               emptyText="这个读音暂时没有收录词语～"
               renderItem={(w) => (
                 <span key={w} className="chip" onClick={() => speak(w)}>{w}</span>
@@ -82,6 +90,7 @@ export default function InfoCard({ info, onSelect }) {
             <PinyinGroups
               groups={homophones}
               cap={10}
+              onBadge={speakReading}
               emptyText="常用字里暂时没有找到同音字～"
               renderItem={charChip('', '#E3EDF9')}
             />
