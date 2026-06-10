@@ -1,0 +1,27 @@
+{
+  "name": "bihua-leyuan",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node scripts/build-data.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build-data": "node scripts/build-data.mjs"
+  },
+  "dependencies": {
+    "cnchar": "^3.2.6",
+    "cnchar-order": "^3.2.6",
+    "cnchar-poly": "^3.2.6",
+    "cnchar-radical": "^3.2.6",
+    "cnchar-words": "^3.2.6",
+    "hanzi-writer": "^3.7.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.7"
+  }
+}
