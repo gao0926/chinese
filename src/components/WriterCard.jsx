@@ -30,6 +30,7 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
   const strokesRef = useRef([]);
 
   const [mode, _setMode] = useState('view'); // view | trace | dictate
+  const [fullscreen, setFullscreen] = useState(false);
   const [speed, setSpeed] = useState('normal');
   const [label, setLabel] = useState('');
   const [strokes, setStrokes] = useState([]);
@@ -61,6 +62,7 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
       outlineColor: '#EBDFCB', drawingColor: '#4D8FD1', drawingWidth: 22,
       strokeAnimationSpeed: sp.anim, delayBetweenStrokes: sp.delay,
       showHintAfterMisses: 2,
+      leniency: 1.4, // 放宽笔画判定，适合低龄手部控制
       charDataLoader: (c, onComplete) => {
         loadCharData(c).then(onComplete)
           .catch(() => onNotFound(`哎呀，「${c}」的笔画数据没有找到，换个字试试吧`));
@@ -94,9 +96,33 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
 
   const exitMode = useCallback(() => {
     setMode('view');
+    setFullscreen(false);
     setLabel('');
     createWriter(char);
   }, [char, createWriter]);
+
+  /* 全屏大格：原地缩放同一个书写实例，练习进度不丢 */
+  const applySize = useCallback((fs) => {
+    const tian = tianRef.current;
+    if (!tian) return;
+    const size = fs
+      ? Math.min(window.innerWidth, window.innerHeight) - 16
+      : tianSize();
+    tian.style.width = size + 'px';
+    tian.style.height = size + 'px';
+    const inner = size - 8;
+    try {
+      writerRef.current?.updateDimensions({
+        width: inner, height: inner, padding: Math.round(inner * 0.106),
+      });
+    } catch { /* 旧实例尚未就绪时忽略 */ }
+  }, [tianSize]);
+
+  useEffect(() => {
+    document.body.style.overflow = fullscreen ? 'hidden' : '';
+    applySize(fullscreen);
+    return () => { document.body.style.overflow = ''; };
+  }, [fullscreen, applySize]);
 
   const celebrate = useCallback(() => {
     setCelebrating(true);
@@ -143,13 +169,14 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
     const onResize = () => {
       clearTimeout(tm);
       tm = setTimeout(() => {
+        if (fullscreen) { applySize(true); return; }
         if (modeRef.current === 'view' && tianRef.current
           && tianRef.current.clientWidth !== tianSize()) createWriter(char);
       }, 250);
     };
     window.addEventListener('resize', onResize);
     return () => { clearTimeout(tm); window.removeEventListener('resize', onResize); };
-  }, [char, createWriter, tianSize]);
+  }, [char, createWriter, tianSize, fullscreen, applySize]);
 
   /* ── 控件 ── */
   const onPlay = () => {
@@ -181,9 +208,19 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
 
   return (
     <div className="card grid-wrap" ref={cardRef}>
-      <div className={'tian' + (mode !== 'view' ? ' quizzing' : '')} ref={tianRef}>
+      {fullscreen && <div className="fs-backdrop" />}
+      <div
+        className={'tian' + (mode !== 'view' ? ' quizzing' : '') + (fullscreen ? ' fullscreen' : '')}
+        ref={tianRef}
+      >
         {GRID_LINES}
         <div ref={targetRef} className="writer-target" />
+        {mode !== 'view' && !fullscreen && (
+          <button className="tian-fab" onClick={() => setFullscreen(true)}>⛶ 放大写</button>
+        )}
+        {fullscreen && (
+          <button className="tian-fab" onClick={() => setFullscreen(false)}>✕ 退出放大</button>
+        )}
         <div className="quiz-banner">
           {mode === 'trace' && '✏️ 跟写模式：照着笔顺，在格子里写出来！'}
           {mode === 'dictate' && (

@@ -84,6 +84,18 @@ main{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
   overflow:hidden;
 }
 .tian svg.bg{position:absolute;inset:0}
+.tian.fullscreen{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  z-index:200;margin:0;
+}
+.fs-backdrop{position:fixed;inset:0;background:rgba(65,50,43,.55);z-index:190}
+.tian-fab{
+  position:absolute;top:8px;right:8px;z-index:6;
+  font-family:'ZCOOL KuaiLe','Noto Sans SC',sans-serif;font-size:14px;
+  padding:6px 12px;border-radius:999px;cursor:pointer;
+  border:2px solid var(--ink);background:rgba(255,255,255,.92);
+  box-shadow:2px 2px 0 rgba(65,50,43,.18);
+}
 .writer-target{position:absolute;inset:0}
 .quiz-banner{
   position:absolute;left:0;right:0;bottom:0;
