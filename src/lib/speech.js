@@ -62,19 +62,55 @@ function speakLocal(text) {
   } catch { /* TTS 不可用时静默跳过 */ }
 }
 
-let cloudBroken = false;
+/* 云端音频 blob 缓存：同一文本只下载一次，播放零延迟 */
+let cloudFailures = 0;
+const cloudBroken = () => cloudFailures >= 3;
+const audioCache = new Map(); // text -> Promise<objectURL>
+
+function fetchAudioURL(text) {
+  if (cloudBroken()) return Promise.reject(new Error('cloud tts disabled'));
+  if (!audioCache.has(text)) {
+    const p = fetch(`/api/tts?t=${encodeURIComponent(text)}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`tts http ${r.status}`);
+        return r.blob();
+      })
+      .then((b) => {
+        cloudFailures = 0;
+        return URL.createObjectURL(b);
+      });
+    p.catch(() => {
+      cloudFailures++;
+      audioCache.delete(text);
+    });
+    audioCache.set(text, p);
+  }
+  return audioCache.get(text);
+}
+
+/* 预取一批语音（如当前字的全部笔画名），不播放 */
+export function prefetchSpeech(texts) {
+  for (const t of texts) fetchAudioURL(t).catch(() => {});
+}
+
+let speakSeq = 0;
 export function speak(text) {
   if (!text) return;
-  if (cloudBroken) { speakLocal(text); return; }
+  const token = ++speakSeq;
   try {
     if (hasTTS && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
     clearTimeout(speakTimer);
-    const a = ensureAudio();
-    a.pause();
-    a.onerror = () => { cloudBroken = true; speakLocal(text); };
-    a.src = `/api/tts?t=${encodeURIComponent(text)}`;
-    a.play().catch(() => speakLocal(text));
-  } catch {
-    speakLocal(text);
-  }
+  } catch { /* 忽略 */ }
+  fetchAudioURL(text)
+    .then((url) => {
+      if (token !== speakSeq) return; // 已有更新的一句
+      const a = ensureAudio();
+      a.pause();
+      a.src = url;
+      a.currentTime = 0;
+      a.play().catch(() => { if (token === speakSeq) speakLocal(text); });
+    })
+    .catch(() => {
+      if (token === speakSeq) speakLocal(text);
+    });
 }

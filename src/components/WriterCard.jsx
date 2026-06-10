@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
 import { strokeNamesOf } from '../lib/dict';
 import { loadCharData } from '../lib/charData';
-import { speak } from '../lib/speech';
+import { prefetchSpeech, speak } from '../lib/speech';
 
 const SPEEDS = {
   slow: { anim: 0.5, delay: 700 },
@@ -114,7 +114,9 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
     setLabel('');
     setStrokes([]);
     setStrokesMissing(false);
-    setNames(strokeNamesOf(char));
+    const nameList = strokeNamesOf(char);
+    setNames(nameList);
+    prefetchSpeech([...new Set(nameList)].concat('太棒了')); // 笔画名语音预热
     strokesRef.current = [];
     createWriter(char);
     let alive = true;
