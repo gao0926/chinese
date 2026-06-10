@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>笔画乐园 · 设计Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FFF6E8;
+  --ink:#41322B;
+  --ink-soft:#8a766c;
+  --red:#E14B3B;
+  --red-deep:#C53A2B;
+  --grid-red:#F0A89E;
+  --leaf:#3E9D6C;
+  --sun:#F5B729;
+  --sky:#4D8FD1;
+  --card:#FFFFFF;
+  --line:3px solid var(--ink);
+  --shadow:6px 6px 0 rgba(65,50,43,.16);
+  --radius:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{
+  font-family:'Noto Sans SC',sans-serif;
+  color:var(--ink);
+  background:var(--paper);
+  background-image:
+    radial-gradient(rgba(225,75,59,.06) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(62,157,108,.05) 1.5px, transparent 1.5px);
+  background-size:34px 34px,34px 34px;
+  background-position:0 0,17px 17px;
+  min-height:100vh;
+}
+.kuaile{font-family:'ZCOOL KuaiLe','Noto Sans SC',sans-serif}
+
+/* ───────── header ───────── */
+header{
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;
+  padding:18px 28px;
+  background:var(--card);
+  border-bottom:var(--line);
+  position:sticky;top:0;z-index:50;
+}
+@media (max-width:720px){header{grid-template-columns:1fr;justify-items:center;gap:12px}}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-mark{
+  width:52px;height:52px;border-radius:14px;
+  background:var(--red);color:#fff;
+  border:var(--line);box-shadow:4px 4px 0 rgba(65,50,43,.18);
+  display:grid;place-items:center;
+  font-size:30px;transform:rotate(-4deg);
+}
+.logo h1{font-size:28px;letter-spacing:2px}
+.logo h1 span{color:var(--red)}
+.logo small{display:block;font-size:12px;color:var(--ink-soft);letter-spacing:4px;font-weight:400}
+.search{
+  display:flex;gap:10px;align-items:center;justify-self:center;
+}
+.search input{
+  font-family:'Noto Sans SC',sans-serif;
+  font-size:22px;text-align:center;
+  width:200px;padding:10px 14px;
+  border:var(--line);border-radius:999px;
+  background:#FFFBF2;outline:none;
+  transition:box-shadow .15s;
+}
+.search input:focus{box-shadow:0 0 0 4px rgba(245,183,41,.45)}
+.search button{
+  font-family:'ZCOOL KuaiLe',sans-serif;font-size:18px;
+  padding:10px 22px;border-radius:999px;cursor:pointer;
+  background:var(--sun);border:var(--line);box-shadow:4px 4px 0 rgba(65,50,43,.18);
+  transition:transform .1s,box-shadow .1s;
+}
+.search button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 rgba(65,50,43,.18)}
+
+/* ───────── layout ───────── */
+main{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+.detail{
+  display:flex;flex-direction:column;gap:24px;align-items:center;
+}
+.detail > .card{width:100%}
+
+.card{
+  background:var(--card);border:var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:22px;
+}
+
+/* ───────── 田字格 ───────── */
+.grid-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+.tian{
+  position:relative;width:320px;height:320px;
+  background:#FFFDF7;
+  border:4px solid var(--red);border-radius:12px;
+  overflow:hidden;
+}
+.tian svg.bg{position:absolute;inset:0}
+#writer-target{position:absolute;inset:0}
+.quiz-banner{
+  position:absolute;left:0;right:0;bottom:0;
+  background:rgba(245,183,41,.95);
+  font-size:14px;text-align:center;padding:6px;
+  font-weight:700;display:none;
+}
+.tian.quizzing .quiz-banner{display:block}
+
+.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{
+  font-family:'ZCOOL KuaiLe',sans-serif;font-size:17px;
+  padding:10px 18px;border-radius:14px;cursor:pointer;
+  border:var(--line);box-shadow:4px 4px 0 rgba(65,50,43,.18);
+  background:#fff;color:var(--ink);
+  transition:transform .1s,box-shadow .1s;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 rgba(65,50,43,.18)}
+.btn.red{background:var(--red);color:#fff}
+.btn.green{background:var(--leaf);color:#fff}
+.btn.sky{background:var(--sky);color:#fff}
+.stroke-label{
+  font-family:'ZCOOL KuaiLe',sans-serif;font-size:20px;color:var(--red-deep);
+  min-height:28px;text-align:center;
+}
+.replay-btn{
+  font-family:'Noto Sans SC',sans-serif;font-size:13px;font-weight:700;
+  margin-left:10px;padding:3px 12px;border-radius:999px;cursor:pointer;
+  border:2px solid var(--ink);background:#fff;
+}
+.btn.toggled{background:var(--ink);color:#fff}
+select.btn{appearance:none;padding-right:14px}
+
+/* 笔顺分解 */
+.order-title{margin-top:6px;font-size:15px;color:var(--ink-soft);align-self:flex-start;
+  display:flex;align-items:center;gap:8px;font-weight:700}
+.order-title::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--sun);border:2px solid var(--ink)}
+.order-strip{
+  display:flex;gap:8px;overflow-x:auto;width:100%;padding:6px 2px 10px;
+}
+.order-item{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.order-cell{
+  width:58px;height:58px;
+  background:#FFFDF7;border:2px solid var(--grid-red);border-radius:8px;
+  position:relative;
+}
+.order-name{font-size:11px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+.order-cell .num{
+  position:absolute;top:-2px;left:-2px;
+  font-size:10px;background:var(--red);color:#fff;
+  border-radius:6px 0 6px 0;padding:1px 5px;font-weight:700;
+}
+
+/* ───────── 信息卡 ───────── */
+.info{display:flex;flex-direction:column;gap:18px}
+.char-line{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.big-char{
+  font-family:'Kaiti SC','STKaiti','KaiTi',serif;
+  font-size:72px;line-height:1;color:var(--red-deep);
+}
+.pinyins{display:flex;gap:10px;flex-wrap:wrap}
+.pinyin{
+  font-size:22px;font-weight:700;
+  background:var(--sun);border:var(--line);border-radius:999px;
+  padding:8px 18px;cursor:pointer;
+  box-shadow:4px 4px 0 rgba(65,50,43,.15);
+  transition:transform .1s;
+  display:inline-flex;gap:8px;align-items:center;
+}
+.pinyin:active{transform:translate(2px,2px)}
+.pinyin::after{content:"🔊";font-size:16px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:480px){.stats{grid-template-columns:1fr 1fr}}
+.stat{
+  border:var(--line);border-radius:14px;padding:12px;text-align:center;
+  box-shadow:4px 4px 0 rgba(65,50,43,.12);
+}
+.stat .label{font-size:13px;color:var(--ink-soft);font-weight:700;letter-spacing:2px}
+.stat .value{font-family:'ZCOOL KuaiLe',sans-serif;font-size:26px;margin-top:4px}
+.stat:nth-child(1){background:#FDEBD2}
+.stat:nth-child(2){background:#E2F2E7}
+.stat:nth-child(3){background:#E3EDF9}
+.stat .sub{font-size:13px;color:var(--ink-soft);font-weight:700;margin-top:2px}
+
+.word-group{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.word-group:last-child{margin-bottom:0}
+.py-badge{
+  flex:0 0 auto;font-size:15px;font-weight:700;
+  background:var(--sun);border:2px solid var(--ink);border-radius:999px;
+  padding:4px 12px;margin-top:3px;cursor:pointer;
+  box-shadow:2px 2px 0 rgba(65,50,43,.15);
+}
+
+.section h3{
+  font-family:'ZCOOL KuaiLe',sans-serif;font-size:19px;
+  display:flex;align-items:center;gap:8px;margin-bottom:10px;
+}
+.section h3 .dot{width:12px;height:12px;border-radius:4px;border:2px solid var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  font-size:17px;padding:7px 14px;border-radius:12px;cursor:pointer;
+  background:#FFFBF2;border:2px solid var(--ink);
+  box-shadow:3px 3px 0 rgba(65,50,43,.12);
+  transition:transform .1s,background .1s;
+}
+.chip:hover{background:var(--sun)}
+.chip:active{transform:translate(2px,2px)}
+.chip.radical-char{
+  font-family:'Kaiti SC','STKaiti','KaiTi',serif;
+  font-size:22px;background:#FCE8E5;
+}
+.chip.radical-char:hover{background:var(--grid-red)}
+.empty-note{color:var(--ink-soft);font-size:14px}
+
+/* ───────── 浏览区 ───────── */
+.browse{margin-top:34px}
+.browse-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.browse-head h2{font-family:'ZCOOL KuaiLe',sans-serif;font-size:26px}
+.browse-head h2 em{font-style:normal;color:var(--leaf)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{
+  font-size:14px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer;
+  border:2px solid var(--ink);background:#fff;
+}
+.tab.active{background:var(--ink);color:#fff}
+.char-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;
+}
+.char-cell{
+  font-family:'Kaiti SC','STKaiti','KaiTi',serif;
+  font-size:32px;aspect-ratio:1;
+  display:grid;place-items:center;cursor:pointer;
+  background:#fff;border:2px solid var(--ink);border-radius:12px;
+  box-shadow:3px 3px 0 rgba(65,50,43,.12);
+  transition:transform .12s,background .12s;
+  position:relative;
+}
+.char-cell::before,
+.char-cell::after{
+  content:"";position:absolute;background:transparent;pointer-events:none;
+}
+.char-cell::before{left:50%;top:8%;bottom:8%;border-left:1px dashed var(--grid-red)}
+.char-cell::after{top:50%;left:8%;right:8%;border-top:1px dashed var(--grid-red)}
+.char-cell:hover{transform:translateY(-3px) rotate(-2deg);background:#FDF3DC}
+.char-cell.current{background:var(--red);color:#fff;border-color:var(--red-deep)}
+.char-cell.current::before,.char-cell.current::after{border-color:rgba(255,255,255,.4)}
+
+/* toast / celebrate */
+#toast{
+  position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(120px);
+  background:var(--ink);color:#fff;font-size:15px;
+  padding:12px 22px;border-radius:999px;z-index:99;
+  transition:transform .25s;
+}
+#toast.show{transform:translateX(-50%) translateY(0)}
+@keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.celebrate{
+  position:absolute;inset:0;display:grid;place-items:center;z-index:5;pointer-events:none;
+}
+.celebrate span{
+  font-family:'ZCOOL KuaiLe',sans-serif;font-size:34px;color:var(--red);
+  background:#fff;border:var(--line);border-radius:18px;padding:12px 26px;
+  box-shadow:var(--shadow);animation:pop .5s ease;
+}
+footer{
+  text-align:center;color:var(--ink-soft);font-size:13px;padding:30px 0 40px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark kuaile">笔</div>
+    <h1 class="kuaile">笔画<span>乐园</span><small>跟我一笔一画学汉字</small></h1>
+  </div>
+  <div class="search">
+    <input id="search-input" maxlength="1" placeholder="写哪个字？" value="好">
+    <button id="search-btn">查一查</button>
+  </div>
+</header>
+
+<main>
+  <!-- ════════ 字详情 ════════ -->
+  <section class="detail">
+    <!-- 左：田字格 + 笔顺 -->
+    <div class="card grid-wrap">
+      <div class="tian" id="tian">
+        <svg class="bg" width="100%" height="100%" viewBox="0 0 320 320">
+          <line x1="160" y1="8" x2="160" y2="312" stroke="#F0A89E" stroke-width="2" stroke-dasharray="8 6"/>
+          <line x1="8" y1="160" x2="312" y2="160" stroke="#F0A89E" stroke-width="2" stroke-dasharray="8 6"/>
+          <line x1="14" y1="14" x2="306" y2="306" stroke="#F8D5CF" stroke-width="1.5" stroke-dasharray="6 8"/>
+          <line x1="306" y1="14" x2="14" y2="306" stroke="#F8D5CF" stroke-width="1.5" stroke-dasharray="6 8"/>
+        </svg>
+        <div id="writer-target"></div>
+        <div class="quiz-banner" id="quiz-banner"></div>
+      </div>
+      <div class="stroke-label" id="stroke-label">&nbsp;</div>
+      <div class="controls">
+        <button class="btn red" id="btn-play">▶ 播放笔顺</button>
+        <button class="btn green" id="btn-quiz">✏️ 跟写练习</button>
+        <button class="btn sky" id="btn-dictate">🎧 听写挑战</button>
+        <select class="btn" id="speed">
+          <option value="slow">🐢 慢速</option>
+          <option value="normal" selected>🐰 正常</option>
+          <option value="fast">🚀 快速</option>
+        </select>
+      </div>
+      <div class="order-title">笔顺分解 · 共 <span id="order-count">?</span> 笔</div>
+      <div class="order-strip" id="order-strip"></div>
+    </div>
+
+    <!-- 右：信息 -->
+    <div class="card info">
+      <div class="char-line">
+        <div class="big-char" id="big-char">好</div>
+        <div class="pinyins" id="pinyins"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="label">笔 画</div><div class="value" id="stat-stroke">—</div></div>
+        <div class="stat"><div class="label">部 首</div><div class="value" id="stat-radical">—</div><div class="sub" id="stat-radical-name"></div></div>
+        <div class="stat"><div class="label">结 构</div><div class="value" id="stat-struct">—</div></div>
+      </div>
+      <div class="section">
+        <h3><span class="dot" style="background:var(--sun)"></span>组词（按读音 · 点一点，读一读）</h3>
+        <div id="words"></div>
+      </div>
+      <div class="section">
+        <h3><span class="dot" style="background:var(--sky)"></span>同音字（读音一样的字）</h3>
+        <div id="homophones"></div>
+      </div>
+      <div class="section">
+        <h3><span class="dot" style="background:var(--leaf)"></span>形近字（长得像，要分清）</h3>
+        <div class="chips" id="similar"></div>
+      </div>
+      <div class="section">
+        <h3><span class="dot" style="background:var(--grid-red)"></span>同部首的字 <span id="radical-label" style="color:var(--red);"></span></h3>
+        <div class="chips" id="same-radical"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════ 常用字浏览 ════════ -->
+  <section class="browse">
+    <div class="browse-head">
+      <h2>常用字<em>·</em>点一个学一个</h2>
+      <div class="tabs" id="tabs"></div>
+    </div>
+    <div class="char-grid" id="char-grid"></div>
+  </section>
+</main>
+
+<footer>设计 Demo · 笔画数据 hanzi-writer · 字典数据 cnchar · 仅供方案预览</footer>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3/dist/hanzi-writer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cnchar/cnchar.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cnchar-poly/cnchar.poly.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cnchar-words/cnchar.words.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cnchar-radical/cnchar.radical.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cnchar-order/cnchar.order.min.js"></script>
+<script>
+const STARTER_100 = (
+  '一二三四五六七八九十上下大小多少人口手足山水火土木日月田禾米' +
+  '天地中文左右白云鸟虫鱼羊马牛猫狗爸妈我你他她好学生老师同字词' +
+  '语花草树叶林风雨雪电春夏秋冬红黄蓝绿来去出入开关坐立行走飞看' +
+  '见听说读写头耳心门车'
+).split('');
+// 额外补充一批常用字，仅用于丰富“同部首字”索引
+const EXTRA_FOR_INDEX = (
+  '们的是在了不和有这个吃喝叫吗呢哥姐妹奶她妙姑娃要妻树松柏桃李' +
+  '杨枝桌椅板桥村材河海湖江洋洗游泳清沙汽池法海浪湾打把拉抱抓提' +
+  '推拍拿挂指排接换搬蓝芽苗茶荷菜萝苹蕉草莓蜜蜂蝶蚂蚁蛇蛙跑跳跟' +
+  '路踢踩灯烧烤热煮照爷爸爬份住位体作信便倒做们冰冷凉刻剑刚利别' +
+  '飘刮颗顶顺领题脸脚腿膀脑肚胖晴晚暗晒明星早晨景饭馆饱饿馒桃想' +
+  '念怕情慢忙快悄惊愿懂披衫裙被裤袜难鸡鸭鹅鸽雀' +
+  '号浩耗郝常肠尝厂涨掌丈帐衣医依义议易亿忆艺译钟终种重牧幕慕墓' +
+  '是事市世士式视试时识实拾使史始示坐座做作左昨百摆败拜班般板半' +
+  '帮包保报抱杯北备背本比笔必边变标表别冰兵病'
+).split('');
+/* 部编版写字表（demo 含三册；正式版收录 1-6 年级全 12 册并逐字校对） */
+const GRADE_LISTS = {
+  '入门 100 字': STARTER_100.join(''),
+  '一年级上': '一二三上口目耳手日田禾火虫云山八十了子人大月儿头里可东西天四是女开水去来不小少牛果鸟早书刀尺本木林土力心中五立正在后我好长比巴把下个雨们问有半从你才明同学自己衣白的又和竹牙马用几只石多出见对妈全回工厂',
+  '一年级下': '入花飞冬风春雪么什双姓国王请清情气晴生青万动左右红字时主以住叫吃江没北会京广门走伙伴过这各样种为阳太因校秋金也他说听哥河地乐单呼居招快讲许很当玩行音乡前光低床故思再外爸晚看色笑午节叶真米豆分兴到那千成着高网运迷造间池欢凉语古细夕李香体声打拍身足跑习之义近远相玉无尖树爱采角首美亮台朵机放鱼加边吗吧呀呢直',
+  '二年级上': '两哪宽就孩晴肚皮跳顶作傍变带洋海给坏极片识它如她娃法毛更脚知做底岁然杆柱称秤站船候评及奖并幅另报拿画写今信封圆灯笔珠支电事先发哄闭沉脸窗依川尽层挂照炉烟楼黄些部位升南巨闪每丽华迹央名展披现胜利市客坡城老枝收起份井际话喝沿渴观答阵却将夜枯朗面纷邻谢治怪棵想盯言业产认道洪灾被难军伍师士担扁志度泼炮忘龙阴似苍茫惊危敢野久切于论岸屋散步谁唱汽浑轻旁旺赶猪活爷物神爪眼食仔吵奶始但张哭扎折抓纸祝伤苗得汗场车秧路',
+};
+const PLACEHOLDER_TABS = ['二年级下','三年级','四年级','五年级','六年级'];
+const ALL_INDEX_CHARS = [...new Set([
+  ...STARTER_100, ...EXTRA_FOR_INDEX,
+  ...Object.values(GRADE_LISTS).join(''),
+])];
+
+const $ = id => document.getElementById(id);
+const SPEEDS = { slow:{anim:.5,delay:700}, normal:{anim:1,delay:350}, fast:{anim:2.5,delay:120} };
+
+/* 常见偏旁部首名称表（查不到时回退为「X部」） */
+const RADICAL_NAMES = {
+  '氵':'三点水','亻':'单人旁','扌':'提手旁','艹':'草字头','口':'口字旁','木':'木字旁',
+  '女':'女字旁','讠':'言字旁','辶':'走之旁','忄':'竖心旁','宀':'宝盖头','纟':'绞丝旁',
+  '钅':'金字旁','饣':'食字旁','犭':'反犬旁','土':'提土旁','日':'日字旁','月':'月字旁',
+  '火':'火字旁','灬':'四点底','心':'心字底','刂':'立刀旁','亠':'点横头','冫':'两点水',
+  '冖':'秃宝盖','人':'人字头','八':'八字头','力':'力字旁','又':'又字旁','厂':'厂字头',
+  '匚':'三框儿','卩':'单耳旁','阝':'双耳旁','勹':'包字头','厶':'私字儿','廴':'建之旁',
+  '寸':'寸字旁','大':'大字头','小':'小字头','巾':'巾字旁','山':'山字旁','彳':'双人旁',
+  '彡':'三撇儿','夕':'夕字旁','夂':'折文儿','广':'广字旁','门':'门字框','尸':'尸字头',
+  '弓':'弓字旁','子':'子字旁','马':'马字旁','幺':'幺字旁','王':'王字旁','韦':'韦字旁',
+  '车':'车字旁','戈':'戈字旁','比':'比字旁','瓦':'瓦字旁','止':'止字旁','攵':'反文旁',
+  '斤':'斤字头','爪':'爪字头','父':'父字头','牛':'牛字旁','手':'手字旁','毛':'毛字旁',
+  '气':'气字头','片':'片字旁','斗':'斗字旁','方':'方字旁','户':'户字头','礻':'示字旁',
+  '石':'石字旁','龙':'龙字旁','目':'目字旁','田':'田字旁','皿':'皿字底','生':'生字旁',
+  '禾':'禾木旁','白':'白字旁','瓜':'瓜字旁','鸟':'鸟字旁','疒':'病字旁','立':'立字旁',
+  '穴':'穴宝盖','衤':'衣字旁','耂':'老字头','耳':'耳字旁','虫':'虫字旁','舌':'舌字旁',
+  '竹':'竹字头','自':'自字头','舟':'舟字旁','羽':'羽字旁','米':'米字旁','走':'走字旁',
+  '足':'足字旁','身':'身字旁','角':'角字旁','青':'青字旁','雨':'雨字头','鱼':'鱼字旁',
+  '音':'音字旁','革':'革字旁','骨':'骨字旁','食':'食字旁','鬼':'鬼字旁','页':'页字旁',
+  '金':'金字旁','隹':'隹字旁','羊':'羊字旁','虍':'虎字头','西':'西字头','囗':'国字框',
+  '凵':'凶字框','几':'几字旁','刀':'刀字旁','匕':'匕字旁','十':'十字旁','卜':'卜字旁',
+  '儿':'儿字底','工':'工字旁','干':'干字旁',
+};
+const radicalName = r => RADICAL_NAMES[r] || (r ? r + '部' : '');
+
+/* 小学常见形近字组（人工整理，完整版会扩充到几百组） */
+const SIMILAR_GROUPS = [
+  ['已','己','巳'],['未','末'],['土','士'],['人','入'],['日','曰'],
+  ['木','本','术'],['大','太','犬'],['干','千','于'],['天','夫'],
+  ['王','玉','主'],['乌','鸟'],['休','体'],['田','由','甲','申'],
+  ['目','自'],['白','百'],['兔','免'],['晴','睛','清','请','情'],
+  ['买','卖'],['今','令'],['处','外'],['万','方'],['风','凤'],
+  ['厂','广'],['午','牛'],['失','先'],['北','比'],['什','十'],
+  ['儿','几'],['力','刀'],['九','丸'],['山','出'],['云','去'],
+  ['在','再'],['毛','手'],['水','永'],['雨','两'],['西','四'],
+  ['同','向'],['全','金'],['会','合'],['爪','瓜'],['折','拆'],
+  ['住','往'],['左','右'],['石','右'],['看','着'],['很','狠'],
+];
+const similarMap = {};
+SIMILAR_GROUPS.forEach(g=>{
+  g.forEach(ch=>{
+    (similarMap[ch] ||= new Set());
+    g.forEach(o=>{ if(o !== ch) similarMap[ch].add(o); });
+  });
+});
+
+let writer = null, currentChar = null;
+let mode = 'view'; // view | trace | dictate
+let currentStrokeNames = [], currentStrokeCount = 0, currentWords = [];
+let playToken = 0;
+let radicalIndex = {}; // 部首 -> [字...]
+let pinyinIndex = {};  // 带声调拼音 -> [字...]（同音字索引）
+
+/* ── 部首/拼音反向索引（完整版将在构建时预生成 JSON）── */
+function buildIndexes(){
+  ALL_INDEX_CHARS.forEach(ch=>{
+    try{
+      const r = cnchar.radical(ch)[0];
+      if(r && r.radical){ (radicalIndex[r.radical] ||= []).push(ch); }
+    }catch(e){}
+    try{
+      const raw = cnchar.spell(ch, 'poly', 'tone', 'low');
+      String(raw).replace(/[()]/g,'').split('|').filter(Boolean).forEach(py=>{
+        (pinyinIndex[py] ||= []).push(ch);
+      });
+    }catch(e){}
+  });
+}
+
+/* ── 组词按读音分组 ── */
+function groupWordsByPinyin(ch, pinyins, words){
+  const groups = {};
+  pinyins.forEach(p=> groups[p] = []);
+  words.forEach(w=>{
+    let py = pinyins[0];
+    try{
+      const arr = cnchar.spell(w, 'tone', 'low', 'array');
+      const i = w.indexOf(ch);
+      if(i >= 0 && groups[arr[i]] !== undefined) py = arr[i];
+    }catch(e){}
+    groups[py].push(w);
+  });
+  return groups;
+}
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._tm); toast._tm = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+function speak(text){
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = .75;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ── 田字格书写器 ── */
+function tianSize(){
+  const card = document.querySelector('.grid-wrap');
+  return Math.max(220, Math.min(320, card.clientWidth - 52));
+}
+function createWriter(ch, extra){
+  playToken++; // 停掉进行中的逐笔播放
+  $('writer-target').innerHTML = '';
+  const size = tianSize();
+  const tian = $('tian');
+  tian.style.width = size + 'px';
+  tian.style.height = size + 'px';
+  const inner = size - 8; // 减去红色边框
+  const sp = SPEEDS[$('speed').value];
+  writer = HanziWriter.create('writer-target', ch, Object.assign({
+    width:inner, height:inner, padding:Math.round(inner * 0.106),
+    strokeColor:'#41322B', radicalColor:'#E14B3B',
+    outlineColor:'#EBDFCB', drawingColor:'#4D8FD1', drawingWidth:22,
+    strokeAnimationSpeed:sp.anim, delayBetweenStrokes:sp.delay,
+    showHintAfterMisses:2,
+    charDataLoader:(c,onComplete)=>{
+      HanziWriter.loadCharacterData(c).then(onComplete)
+        .catch(()=> showNotFound(c));
+    }
+  }, extra || {}));
+}
+
+function strokeNamesOf(ch){
+  try{
+    const r = cnchar.stroke(ch, 'order', 'name');
+    return (r && r[0] || []).map(n=> String(n).split('|')[0]);
+  }catch(e){ return []; }
+}
+
+function setStrokeLabel(text){
+  $('stroke-label').innerHTML = '';
+  $('stroke-label').textContent = text || ' ';
+}
+
+/* ── 逐笔播放（带笔画名称显示+朗读）── */
+function playOrder(){
+  if(!writer || !currentChar) return;
+  if(mode !== 'view') exitMode();
+  const token = ++playToken;
+  const names = currentStrokeNames;
+  const total = currentStrokeCount;
+  const useNames = names.length === total; // 两套数据笔画数不一致时只报序号
+  writer.hideCharacter();
+  const step = i=>{
+    if(token !== playToken) return;
+    if(i >= total){
+      setStrokeLabel(`写完啦！一共 ${total} 笔 👏`);
+      return;
+    }
+    const label = useNames ? `第 ${i+1} 笔 · ${names[i]}` : `第 ${i+1} 笔`;
+    setStrokeLabel(label);
+    speak(useNames ? names[i] : `第${i+1}笔`);
+    writer.animateStroke(i, {
+      onComplete: ()=> setTimeout(()=> step(i+1), SPEEDS[$('speed').value].delay)
+    });
+  };
+  setTimeout(()=> step(0), 250);
+}
+
+function showNotFound(ch){
+  toast(`哎呀，「${ch}」的笔画数据没有找到，换个字试试吧`);
+}
+
+/* ── 笔顺分解图 ── */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function renderOrderStrip(strokes, names){
+  const strip = $('order-strip'); strip.innerHTML = '';
+  $('order-count').textContent = strokes.length;
+  const useNames = (names || []).length === strokes.length;
+  strokes.forEach((_, i)=>{
+    const item = document.createElement('div');
+    item.className = 'order-item';
+    const cell = document.createElement('div');
+    cell.className = 'order-cell';
+    const svg = document.createElementNS(SVG_NS,'svg');
+    svg.setAttribute('viewBox','0 0 1024 1024');
+    svg.setAttribute('width','100%'); svg.setAttribute('height','100%');
+    const g = document.createElementNS(SVG_NS,'g');
+    g.setAttribute('transform','translate(0, 900) scale(1, -1)');
+    strokes.slice(0, i+1).forEach((d, j)=>{
+      const p = document.createElementNS(SVG_NS,'path');
+      p.setAttribute('d', d);
+      p.setAttribute('fill', j === i ? '#E14B3B' : '#B7A99D');
+      g.appendChild(p);
+    });
+    svg.appendChild(g);
+    cell.appendChild(svg);
+    const num = document.createElement('span');
+    num.className = 'num'; num.textContent = i+1;
+    cell.appendChild(num);
+    item.appendChild(cell);
+    const nm = document.createElement('span');
+    nm.className = 'order-name';
+    nm.textContent = useNames ? names[i] : ' ';
+    item.appendChild(nm);
+    strip.appendChild(item);
+  });
+}
+
+/* ── 信息区 ── */
+function renderInfo(ch){
+  $('big-char').textContent = ch;
+
+  // 读音（含多音字）
+  let pinyinArr = [];
+  try{
+    const raw = cnchar.spell(ch, 'poly', 'tone', 'low');
+    pinyinArr = String(raw).replace(/[()]/g,'').split('|').filter(Boolean);
+  }catch(e){}
+  const pyBox = $('pinyins'); pyBox.innerHTML = '';
+  pinyinArr.forEach(py=>{
+    const el = document.createElement('span');
+    el.className = 'pinyin'; el.textContent = py;
+    el.onclick = ()=> speak(ch);
+    pyBox.appendChild(el);
+  });
+
+  // 笔画数 / 部首 / 结构
+  let strokeN = '—', radical = '—', struct = '—';
+  try{ strokeN = cnchar.stroke(ch); }catch(e){}
+  try{
+    const r = cnchar.radical(ch)[0] || {};
+    radical = r.radical || '—';
+    struct = (r.struct || '—').replace(/结构$/,'');
+  }catch(e){}
+  $('stat-stroke').textContent = strokeN === '—' ? '—' : strokeN + ' 笔';
+  $('stat-radical').textContent = radical;
+  $('stat-radical-name').textContent = radical !== '—' ? radicalName(radical) : '';
+  $('stat-struct').textContent = struct;
+
+  // 组词（按读音分组）
+  const wBox = $('words'); wBox.innerHTML = '';
+  let words = [];
+  try{
+    const w = cnchar.words(ch) || [];
+    words = Array.isArray(w[0]) ? w.flat() : w;
+  }catch(e){}
+  currentWords = words;
+  if(words.length === 0){
+    wBox.innerHTML = '<span class="empty-note">这个字暂时没有收录组词～</span>';
+  }else{
+    const groups = groupWordsByPinyin(ch, pinyinArr, words);
+    pinyinArr.forEach(py=>{
+      const list = (groups[py] || []).slice(0, 8);
+      const row = document.createElement('div');
+      row.className = 'word-group';
+      const badge = document.createElement('span');
+      badge.className = 'py-badge'; badge.textContent = py;
+      badge.onclick = ()=> speak(ch);
+      row.appendChild(badge);
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      if(list.length === 0){
+        chips.innerHTML = '<span class="empty-note">这个读音暂时没有收录词语～</span>';
+      }else{
+        list.forEach(word=>{
+          const el = document.createElement('span');
+          el.className = 'chip'; el.textContent = word;
+          el.onclick = ()=> speak(word);
+          chips.appendChild(el);
+        });
+      }
+      row.appendChild(chips);
+      wBox.appendChild(row);
+    });
+  }
+
+  // 同音字（按读音分组）
+  const hBox = $('homophones'); hBox.innerHTML = '';
+  pinyinArr.forEach(py=>{
+    const mates = (pinyinIndex[py] || []).filter(c=>c !== ch).slice(0, 10);
+    const row = document.createElement('div');
+    row.className = 'word-group';
+    const badge = document.createElement('span');
+    badge.className = 'py-badge'; badge.textContent = py;
+    badge.onclick = ()=> speak(ch);
+    row.appendChild(badge);
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    if(mates.length === 0){
+      chips.innerHTML = '<span class="empty-note">常用字里暂时没有找到同音字～</span>';
+    }else{
+      mates.forEach(c=>{
+        const el = document.createElement('span');
+        el.className = 'chip radical-char'; el.textContent = c;
+        el.style.background = '#E3EDF9';
+        el.onclick = ()=> loadChar(c);
+        chips.appendChild(el);
+      });
+    }
+    row.appendChild(chips);
+    hBox.appendChild(row);
+  });
+
+  // 形近字
+  const simBox = $('similar'); simBox.innerHTML = '';
+  const sims = [...(similarMap[ch] || [])];
+  if(sims.length === 0){
+    simBox.innerHTML = '<span class="empty-note">这个字暂时没有收录形近字～</span>';
+  }else{
+    sims.forEach(c=>{
+      const el = document.createElement('span');
+      el.className = 'chip radical-char'; el.textContent = c;
+      el.style.background = '#E2F2E7';
+      el.onclick = ()=> loadChar(c);
+      simBox.appendChild(el);
+    });
+  }
+
+  // 同部首字
+  const sBox = $('same-radical'); sBox.innerHTML = '';
+  $('radical-label').textContent = radical !== '—' ? `（${radical} · ${radicalName(radical)}）` : '';
+  const mates = (radicalIndex[radical] || []).filter(c=>c !== ch).slice(0, 14);
+  if(mates.length === 0){
+    sBox.innerHTML = '<span class="empty-note">暂时没有找到同部首的常用字～</span>';
+  }else{
+    mates.forEach(c=>{
+      const el = document.createElement('span');
+      el.className = 'chip radical-char'; el.textContent = c;
+      el.onclick = ()=> loadChar(c);
+      sBox.appendChild(el);
+    });
+  }
+}
+
+/* ── 加载一个字 ── */
+function loadChar(ch){
+  if(!ch || !/[一-鿿]/.test(ch)){ toast('请输入一个汉字哦～'); return; }
+  currentChar = ch;
+  resetModeUI();
+  $('search-input').value = ch;
+  currentStrokeNames = strokeNamesOf(ch);
+  setStrokeLabel('');
+
+  createWriter(ch);
+  renderInfo(ch);
+  HanziWriter.loadCharacterData(ch)
+    .then(data=>{
+      currentStrokeCount = data.strokes.length;
+      renderOrderStrip(data.strokes, currentStrokeNames);
+      setTimeout(()=> { if(mode === 'view' && currentChar === ch) playOrder(); }, 350);
+    })
+    .catch(()=>{
+      currentStrokeCount = 0;
+      $('order-strip').innerHTML = '<span class="empty-note">没有找到这个字的笔顺数据</span>';
+      $('order-count').textContent = '?';
+    });
+  document.querySelectorAll('.char-cell').forEach(c=>
+    c.classList.toggle('current', c.textContent === ch));
+}
+
+/* ── 模式控制 ── */
+function setBanner(text, withReplay){
+  const b = $('quiz-banner');
+  b.innerHTML = '';
+  b.append(text);
+  if(withReplay){
+    const btn = document.createElement('button');
+    btn.className = 'replay-btn';
+    btn.textContent = '🔊 再听一遍';
+    btn.onclick = e=>{ e.stopPropagation(); speakDictation(); };
+    b.appendChild(btn);
+  }
+}
+function resetModeUI(){
+  mode = 'view';
+  playToken++;
+  $('btn-quiz').classList.remove('toggled');
+  $('btn-dictate').classList.remove('toggled');
+  $('tian').classList.remove('quizzing');
+}
+function exitMode(){
+  resetModeUI();
+  setStrokeLabel('');
+  createWriter(currentChar);
+}
+function firstWordOf(ch){
+  return (currentWords || []).find(w=> w.length >= 2 && w.includes(ch));
+}
+function speakDictation(){
+  const w = firstWordOf(currentChar);
+  speak(w ? `${currentChar}。${w}的${currentChar}` : `请写：${currentChar}`);
+}
+
+$('btn-play').onclick = ()=>{
+  if(!writer) return;
+  if(mode !== 'view') exitMode();
+  playOrder();
+};
+$('btn-quiz').onclick = ()=>{
+  if(!writer) return;
+  if(mode === 'trace'){ exitMode(); return; }
+  if(mode !== 'view') exitMode();
+  mode = 'trace';
+  $('btn-quiz').classList.add('toggled');
+  $('tian').classList.add('quizzing');
+  setBanner('✏️ 跟写模式：照着笔顺，在格子里写出来！');
+  setStrokeLabel('');
+  writer.quiz({
+    onComplete: ()=>{ celebrate(); setTimeout(exitMode, 1800); }
+  });
+};
+$('btn-dictate').onclick = ()=>{
+  if(!writer || !currentChar) return;
+  if(mode === 'dictate'){ exitMode(); return; }
+  if(mode !== 'view') exitMode();
+  mode = 'dictate';
+  $('btn-dictate').classList.add('toggled');
+  $('tian').classList.add('quizzing');
+  setBanner('🎧 听写挑战：听声音，把字写出来！', true);
+  setStrokeLabel('');
+  createWriter(currentChar, { showCharacter:false, showOutline:false, showHintAfterMisses:3 });
+  speakDictation();
+  writer.quiz({
+    onComplete: ()=>{ celebrate(); setTimeout(exitMode, 1800); }
+  });
+};
+function celebrate(){
+  const c = document.createElement('div');
+  c.className = 'celebrate';
+  c.innerHTML = '<span>🎉 太棒了！</span>';
+  $('tian').appendChild(c);
+  speak('太棒了');
+  setTimeout(()=>c.remove(), 1700);
+}
+$('speed').onchange = ()=>{ if(currentChar && mode === 'view') createWriter(currentChar); };
+let resizeTm;
+window.addEventListener('resize', ()=>{
+  clearTimeout(resizeTm);
+  resizeTm = setTimeout(()=>{
+    if(currentChar && mode === 'view' && $('tian').clientWidth !== tianSize()) createWriter(currentChar);
+  }, 250);
+});
+$('search-btn').onclick = ()=> loadChar($('search-input').value.trim());
+$('search-input').addEventListener('keydown', e=>{
+  if(e.key === 'Enter') loadChar(e.target.value.trim());
+});
+/* ── 字表标签页 + 网格 ── */
+function renderGrid(chars){
+  const grid = $('char-grid');
+  grid.innerHTML = '';
+  chars.forEach(ch=>{
+    const cell = document.createElement('div');
+    cell.className = 'char-cell'; cell.textContent = ch;
+    if(ch === currentChar) cell.classList.add('current');
+    cell.onclick = ()=> { loadChar(ch); window.scrollTo({top:0, behavior:'smooth'}); };
+    grid.appendChild(cell);
+  });
+}
+function initTabs(){
+  const box = $('tabs');
+  Object.keys(GRADE_LISTS).forEach((name, i)=>{
+    const tab = document.createElement('span');
+    tab.className = 'tab' + (i === 0 ? ' active' : '');
+    tab.textContent = `${name}（${GRADE_LISTS[name].length}字）`;
+    tab.onclick = ()=>{
+      box.querySelectorAll('.tab').forEach(t=> t.classList.remove('active'));
+      tab.classList.add('active');
+      renderGrid([...GRADE_LISTS[name]]);
+    };
+    box.appendChild(tab);
+  });
+  PLACEHOLDER_TABS.forEach(name=>{
+    const tab = document.createElement('span');
+    tab.className = 'tab';
+    tab.style.opacity = .55;
+    tab.textContent = name;
+    tab.onclick = ()=> toast(`「${name}」字表完整版收录，Demo 先看前三册～`);
+    box.appendChild(tab);
+  });
+}
+
+/* ── 初始化 ── */
+initTabs();
+renderGrid(STARTER_100);
+buildIndexes();
+loadChar('好');
+</script>
+</body>
+</html>
