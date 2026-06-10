@@ -1,14 +1,26 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header';
 import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
 import Browse from './components/Browse';
 import { analyze, isHanzi } from './lib/dict';
+import { unlockSpeech } from './lib/speech';
 
 export default function App() {
   const [char, setChar] = useState('好');
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
+
+  // iOS：首次触摸时解锁语音合成
+  useEffect(() => {
+    const unlock = () => unlockSpeech();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('touchend', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchend', unlock);
+    };
+  }, []);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
