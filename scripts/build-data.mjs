@@ -13,28 +13,36 @@ cnchar.use(poly, radical);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const chars = JSON.parse(readFileSync(join(root, 'src/data/common3500.json'), 'utf8'));
+// 同音字用全表 8105 字（一级 3500 / 二级 3000 / 三级 1605），避免常用读音组为空
+const allChars = JSON.parse(readFileSync(join(root, 'src/data/gsc8105.json'), 'utf8'));
 
-const radicalIndex = {}; // 部首 -> [字...]（按笔画数升序）
-const pinyinIndex = {};  // 带调拼音 -> [字...]（按笔画数升序）
+const radicalIndex = {}; // 部首 -> [常用字...]（按笔画数升序）
+const pinyinIndex = {};  // 带调拼音 -> [字...]（一级字优先，再按笔画数升序）
 const strokeOf = {};
+const levelOf = {};
 
-for (const ch of chars) {
+allChars.forEach((ch, i) => {
+  levelOf[ch] = i < 3500 ? 1 : i < 6500 ? 2 : 3;
   strokeOf[ch] = cnchar.stroke(ch);
-  const r = cnchar.radical(ch)[0];
-  if (r && r.radical) (radicalIndex[r.radical] ??= []).push(ch);
   const raw = String(cnchar.spell(ch, 'poly', 'tone', 'low'));
   for (const py of raw.replace(/[()]/g, '').split('|').filter(Boolean)) {
     (pinyinIndex[py] ??= []).push(ch);
   }
+});
+
+for (const ch of chars) {
+  const r = cnchar.radical(ch)[0];
+  if (r && r.radical) (radicalIndex[r.radical] ??= []).push(ch);
 }
 
 const byStroke = (a, b) => (strokeOf[a] || 99) - (strokeOf[b] || 99);
+const byLevelThenStroke = (a, b) => (levelOf[a] - levelOf[b]) || byStroke(a, b);
 for (const k of Object.keys(radicalIndex)) radicalIndex[k].sort(byStroke);
-for (const k of Object.keys(pinyinIndex)) pinyinIndex[k].sort(byStroke);
+for (const k of Object.keys(pinyinIndex)) pinyinIndex[k].sort(byLevelThenStroke);
 
 const out = { radicalIndex, pinyinIndex };
 writeFileSync(join(root, 'src/data/generated.json'), JSON.stringify(out));
 console.log(
-  `generated.json: ${Object.keys(radicalIndex).length} radicals, ` +
-  `${Object.keys(pinyinIndex).length} pinyins, ${chars.length} chars`
+  `generated.json: ${Object.keys(radicalIndex).length} radicals (${chars.length} chars), ` +
+  `${Object.keys(pinyinIndex).length} pinyins (${allChars.length} chars)`
 );
