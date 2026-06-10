@@ -4,19 +4,23 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-hanzi-data.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/build-data.mjs",
+    "prebuild": "node scripts/build-data.mjs && node scripts/copy-hanzi-data.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "build-data": "node scripts/build-data.mjs"
   },
   "dependencies": {
+    "@fontsource/noto-sans-sc": "^5.2.9",
+    "@fontsource/zcool-kuaile": "^5.2.8",
     "cnchar": "^3.2.6",
     "cnchar-order": "^3.2.6",
     "cnchar-poly": "^3.2.6",
     "cnchar-radical": "^3.2.6",
     "cnchar-words": "^3.2.6",
     "hanzi-writer": "^3.7.2",
+    "hanzi-writer-data": "^2.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

@@ -1,0 +1,17 @@
+/* 笔画数据自托管加载（public/hanzi-data/<字>.json），带内存缓存 */
+const cache = new Map();
+
+export function loadCharData(ch) {
+  if (cache.has(ch)) return cache.get(ch);
+  const p = fetch(`/hanzi-data/${encodeURIComponent(ch)}.json`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`no data for ${ch}`);
+      return res.json();
+    })
+    .catch((err) => {
+      cache.delete(ch); // 失败不缓存，下次可重试
+      throw err;
+    });
+  cache.set(ch, p);
+  return p;
+}

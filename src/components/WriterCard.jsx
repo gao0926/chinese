@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
 import { strokeNamesOf } from '../lib/dict';
+import { loadCharData } from '../lib/charData';
 import { speak } from '../lib/speech';
 
 const SPEEDS = {
@@ -61,7 +62,7 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
       strokeAnimationSpeed: sp.anim, delayBetweenStrokes: sp.delay,
       showHintAfterMisses: 2,
       charDataLoader: (c, onComplete) => {
-        HanziWriter.loadCharacterData(c).then(onComplete)
+        loadCharData(c).then(onComplete)
           .catch(() => onNotFound(`哎呀，「${c}」的笔画数据没有找到，换个字试试吧`));
       },
     }, extra || {}));
@@ -117,7 +118,7 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
     strokesRef.current = [];
     createWriter(char);
     let alive = true;
-    HanziWriter.loadCharacterData(char)
+    loadCharData(char)
       .then((data) => {
         if (!alive) return;
         strokesRef.current = data.strokes;

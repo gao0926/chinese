@@ -1,7 +1,9 @@
 node_modules/
 dist/
+public/hanzi-data/
 .vercel/
 .playwright-mcp/
 *.png
 *.log
 .DS_Store
+.vercel
