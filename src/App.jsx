@@ -38,7 +38,7 @@ export default function App() {
         <Browse current={char} onSelect={loadChar} onToast={showToast} />
       </main>
       <footer>
-        笔画乐园 · 笔画数据 <a href="https://hanziwriter.org" target="_blank" rel="noreferrer">hanzi-writer</a>
+        可可的语文学习之路 · 笔画数据 <a href="https://hanziwriter.org" target="_blank" rel="noreferrer">hanzi-writer</a>
         　字典数据 <a href="https://theajack.github.io/cnchar/" target="_blank" rel="noreferrer">cnchar</a>
       </footer>
       <div id="toast" className={toast ? 'show' : ''}>{toast}</div>

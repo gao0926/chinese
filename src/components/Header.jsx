@@ -10,9 +10,9 @@ export default function Header({ char, onSearch }) {
   return (
     <header>
       <div className="logo">
-        <div className="logo-mark kuaile">笔</div>
+        <div className="logo-mark kuaile">可</div>
         <h1 className="kuaile">
-          笔画<span>乐园</span>
+          可可的<span>语文学习</span>之路
           <small>跟我一笔一画学汉字</small>
         </h1>
       </div>
