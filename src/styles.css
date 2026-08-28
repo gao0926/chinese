@@ -305,3 +305,45 @@ select.btn{appearance:none;padding-right:14px}
 }
 footer{text-align:center;color:var(--ink-soft);font-size:13px;padding:10px 0 40px}
 footer a{color:var(--ink-soft)}
+
+/* ───────── 打印字帖 ───────── */
+.print-sheet{position:fixed;inset:0;z-index:300;background:#e9e4da;overflow:auto;padding:14px 16px 40px}
+.print-bar{
+  position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:var(--card);border:var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:10px 16px;margin:0 auto 14px;max-width:210mm;font-size:18px;
+}
+.sheet{
+  background:#fff;color:#222;width:210mm;max-width:100%;margin:0 auto;padding:12mm 14mm;
+  box-shadow:var(--shadow);font-family:'Kaiti SC','STKaiti','KaiTi',serif;
+}
+.sheet-title{font-size:15pt;font-weight:400;margin-bottom:5mm;letter-spacing:1px}
+.sheet-row{break-inside:avoid;page-break-inside:avoid;margin-bottom:3mm}
+.sheet-cells{display:flex;gap:1.6mm}
+.tz{
+  position:relative;width:17mm;height:17mm;flex:0 0 auto;
+  border:0.4mm solid #e08c82;box-sizing:border-box;
+  display:grid;place-items:center;font-size:12.5mm;line-height:1;color:#222;
+}
+.tz::before,.tz::after{content:"";position:absolute;pointer-events:none}
+.tz::before{left:50%;top:0;bottom:0;border-left:0.25mm dashed #f0b8b0}
+.tz::after{top:50%;left:0;right:0;border-top:0.25mm dashed #f0b8b0}
+.tz.trace{color:#b5b5b5}
+.tz.model .py{
+  position:absolute;top:-4.6mm;left:0;right:0;text-align:center;
+  font-family:'Noto Sans SC',sans-serif;font-size:3.6mm;color:#555;line-height:1;
+}
+.sheet-row{padding-top:4.2mm} /* 给拼音留位置 */
+.sheet-order{display:flex;flex-wrap:wrap;gap:1mm;margin-top:1.2mm;padding-left:0.4mm}
+.sheet-order svg{width:6.5mm;height:6.5mm;border:0.2mm solid #ddd}
+.sheet-foot{margin-top:6mm;font-size:9pt;color:#888;font-family:'Noto Sans SC',sans-serif}
+
+@media print{
+  @page{size:A4;margin:10mm}
+  body{background:#fff}
+  body.printing > #root > :not(.print-sheet){display:none}
+  .print-sheet{position:static;background:#fff;padding:0;overflow:visible}
+  .print-bar{display:none}
+  .sheet{box-shadow:none;width:auto;padding:0}
+  .tz.trace{color:#c8c8c8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

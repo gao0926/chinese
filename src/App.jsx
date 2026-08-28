@@ -4,6 +4,7 @@ import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
 import Browse from './components/Browse';
 import Dictation from './components/Dictation';
+import PrintSheet from './components/PrintSheet';
 import { analyze, isHanzi, loadWords, withWords } from './lib/dict';
 import { unlockSpeech } from './lib/speech';
 
@@ -11,6 +12,7 @@ export default function App() {
   const [char, setChar] = useState('好');
   const [toast, setToast] = useState('');
   const [dictation, setDictation] = useState(null); // { title, chars }
+  const [printing, setPrinting] = useState(null); // { title, chars }
   const toastTimer = useRef(null);
 
   // iOS：首次触摸时解锁语音合成
@@ -57,8 +59,14 @@ export default function App() {
           <WriterCard char={char} firstWord={info.firstWord} onNotFound={showToast} />
           <InfoCard info={info} onSelect={loadChar} />
         </section>
-        <Browse current={char} onSelect={loadChar} onDictate={(title, chars) => setDictation({ title, chars })} />
+        <Browse
+          current={char}
+          onSelect={loadChar}
+          onDictate={(title, chars) => setDictation({ title, chars })}
+          onPrint={(title, chars) => setPrinting({ title, chars })}
+        />
       </main>
+      {printing && <PrintSheet title={printing.title} chars={printing.chars} onClose={() => setPrinting(null)} />}
       {dictation && (
         <Dictation
           title={dictation.title}

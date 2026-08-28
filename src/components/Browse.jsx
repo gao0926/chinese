@@ -16,7 +16,7 @@ function loadPick() {
   return { grade: volumes[0].grade, term: volumes[0].term, table: 'write', lesson: null };
 }
 
-export default function Browse({ current, onSelect, onDictate }) {
+export default function Browse({ current, onSelect, onDictate, onPrint }) {
   const [pick, setPick] = useState(loadPick);
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pick)); } catch { /* 忽略 */ }
@@ -82,9 +82,12 @@ export default function Browse({ current, onSelect, onDictate }) {
       <div className="lesson-actions">
         <span className="lesson-title kuaile">{lesson ? lesson.label : '全册'} · {chars.length} 字</span>
         {dictChars.length > 0 && (
-          <button className="btn sky" onClick={() => onDictate(dictTitle, dictChars)}>
-            🎧 听写{lesson ? '这一课' : '整册'}（{dictChars.length} 字）
-          </button>
+          <>
+            <button className="btn sky" onClick={() => onDictate(dictTitle, dictChars)}>
+              🎧 听写{lesson ? '这一课' : '整册'}（{dictChars.length} 字）
+            </button>
+            <button className="btn" onClick={() => onPrint(dictTitle, dictChars)}>🖨 打印字帖</button>
+          </>
         )}
       </div>
       <div className="char-grid">
