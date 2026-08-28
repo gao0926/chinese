@@ -3,12 +3,14 @@ import Header from './components/Header';
 import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
 import Browse from './components/Browse';
+import Dictation from './components/Dictation';
 import { analyze, isHanzi, loadWords, withWords } from './lib/dict';
 import { unlockSpeech } from './lib/speech';
 
 export default function App() {
   const [char, setChar] = useState('好');
   const [toast, setToast] = useState('');
+  const [dictation, setDictation] = useState(null); // { title, chars }
   const toastTimer = useRef(null);
 
   // iOS：首次触摸时解锁语音合成
@@ -55,8 +57,16 @@ export default function App() {
           <WriterCard char={char} firstWord={info.firstWord} onNotFound={showToast} />
           <InfoCard info={info} onSelect={loadChar} />
         </section>
-        <Browse current={char} onSelect={loadChar} />
+        <Browse current={char} onSelect={loadChar} onDictate={(title, chars) => setDictation({ title, chars })} />
       </main>
+      {dictation && (
+        <Dictation
+          title={dictation.title}
+          chars={dictation.chars}
+          onClose={() => setDictation(null)}
+          onPick={(ch) => { setDictation(null); loadChar(ch); }}
+        />
+      )}
       <footer>
         可可的语文学习之路 · 笔画数据 <a href="https://hanziwriter.org" target="_blank" rel="noreferrer">hanzi-writer</a>
         　字典数据 <a href="https://theajack.github.io/cnchar/" target="_blank" rel="noreferrer">cnchar</a>

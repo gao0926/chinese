@@ -237,6 +237,31 @@ select.btn{appearance:none;padding-right:14px}
   padding:4px 10px;border-radius:999px;background:var(--tint-leaf);
 }
 .edition.old{background:var(--tint-sun);color:var(--red-deep)}
+/* 课列表 */
+.lessons{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.lesson{
+  font-size:13px;font-weight:700;padding:5px 11px;border-radius:10px;cursor:pointer;
+  background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 rgba(65,50,43,.12);
+}
+.lesson.active{background:var(--leaf);color:#fff}
+.lesson-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.lesson-title{font-size:20px;color:var(--ink-soft)}
+
+/* 听写 */
+.dictation{
+  position:fixed;inset:0;z-index:300;background:var(--paper);
+  display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 16px;overflow:auto;
+}
+.dictation-head{
+  width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  font-size:20px;
+}
+.dictation .tian{flex:0 0 auto}
+.dictation-summary{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;margin-top:24px}
+.dictation-summary h3{font-size:28px;color:var(--red-deep)}
+.dictation-summary p{font-size:17px}
+.dictation-summary .chip small{display:block;font-family:'Noto Sans SC',sans-serif;font-size:11px;color:var(--ink-soft);text-align:center}
+
 .char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}
 .char-cell{
   font-family:'Kaiti SC','STKaiti','KaiTi',serif;

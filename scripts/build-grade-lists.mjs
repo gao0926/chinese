@@ -78,10 +78,10 @@ function findHeading(pages, title) {
   return hit;
 }
 
-/* 取 [from, to) 之间的行，返回 { rows: [[字...] 按阅读顺序], total } */
+/* 取 [from, to) 之间的表，返回 { lessons: [{ label, chars }] 按课本顺序, total } */
 function extractTable(pages, from, to) {
   let total = null;
-  const rows = [];
+  const items = [];
   for (let p = from.p; p <= to.p && total == null; p++) {
     const page = pages[p];
     let lines = page.lines.filter((ln) =>
@@ -117,26 +117,44 @@ function extractTable(pages, from, to) {
     }
     // 分栏：靠课号 / 「语文园地」标签的 x 判定。低年级写字表整页双栏，识字表局部双栏，
     // 左栏长行可能横跨到右栏位置，所以按「同一行是否有右栏标签」判断，无标签的续行看首字位置
+    const sameRow = (a, b) => Math.abs(a.y - b.y) < 8;
     const labels = lines.flatMap((ln) => ln.words
       .filter((w) => /^\s*(\d+|语文园地)/.test(w.t))
-      .filter((w) => yRows.some((r) => Math.abs(r.y - w.y) < 8)));
+      .filter((w) => yRows.some((r) => sameRow(r, w))));
+    // 「识字 / 阅读 / 汉语拼音」小节标签自成一行，课号在小节内编号
+    const sections = lines.flatMap((ln) => ln.words.filter((w) => /^(识字|阅读|汉语拼音)$/.test(w.t.trim())));
     const leftX = Math.min(...labels.map((w) => w.x));
     const rightLabels = labels.filter((w) => w.x > leftX + page.w * 0.3);
     const boundary = rightLabels.length ? (leftX + Math.min(...rightLabels.map((w) => w.x))) / 2 : Infinity;
-    const left = [], right = [];
+    const labelText = (w) => w && (w.t.match(/^\s*(\d+)/)?.[1] ?? w.t.match(/^\s*(语文园地[一二三四五六七八]?)/)[1]);
+    const cols = [[], []]; // 左栏、右栏各自按 y 排的条目：{ y, kind: 'section'|'row', text | label, chars }
+    for (const s of sections) cols[s.x < boundary ? 0 : 1].push({ y: s.y, kind: 'section', text: s.t.trim() });
     for (const r of yRows) {
       r.words.sort((a, b) => a.x - b.x);
-      const rl = rightLabels.find((w) => Math.abs(w.y - r.y) < 8);
-      const hasLeftLabel = labels.some((w) => w.x < boundary && Math.abs(w.y - r.y) < 8);
-      const cut = rl ? rl.x : (hasLeftLabel || r.words[0].x < boundary) ? Infinity : -Infinity;
+      const rl = rightLabels.find((w) => sameRow(w, r));
+      const ll = labels.find((w) => w.x < boundary && sameRow(w, r));
+      const cut = rl ? rl.x : (ll || r.words[0].x < boundary) ? Infinity : -Infinity;
       const l = r.words.filter((w) => w.x < cut).map((w) => w.t);
       const rr = r.words.filter((w) => w.x >= cut).map((w) => w.t);
-      if (l.length) left.push(l);
-      if (rr.length) right.push(rr);
+      if (l.length) cols[0].push({ y: r.y, kind: 'row', label: labelText(ll), chars: l });
+      if (rr.length) cols[1].push({ y: r.y, kind: 'row', label: labelText(rl), chars: rr });
     }
-    rows.push(...left, ...right);
+    for (const col of cols) items.push(...col.sort((a, b) => a.y - b.y));
   }
-  return { rows, total };
+  // 顺着阅读顺序把行归到课：有课号开新课，没课号的是上一课的续行
+  const lessons = [];
+  let section = '', lastNum = '';
+  for (const it of items) {
+    if (it.kind === 'section') { section = it.text; continue; }
+    if (it.label) {
+      let label = it.label;
+      if (/^\d+$/.test(label)) { lastNum = label; label = section + label; }
+      else if (label === '语文园地') label = `语文园地·${lastNum}课后`; // 高年级园地不带序号，用位置区分
+      lessons.push({ label, chars: [...it.chars] });
+    } else if (lessons.length) lessons[lessons.length - 1].chars.push(...it.chars);
+    else throw new Error('表格首行没有课号');
+  }
+  return { lessons, total };
 }
 
 function fromPdf(vol) {
@@ -158,19 +176,20 @@ function fromTranscript(name) {
     const line = raw.trim();
     const where = `${name}.txt 第 ${i + 1} 行`;
     const h = line.match(/^##\s*(识字表|写字表)/);
-    if (h) { cur = tables[h[1]] = { rows: [], total: null, blue: new Set() }; return; }
+    if (h) { cur = tables[h[1]] = { lessons: [], total: null, blue: new Set() }; return; }
     if (!line || line.startsWith('#')) return;
     if (!cur) throw new Error(`${where}：内容出现在「## 识字表/写字表」标题之前`);
     const c = line.match(/^共\s*(\d+)/);
     if (c) { cur.total = +c[1]; return; }
-    const chars = line.split(/\s+/).slice(1).join('');
+    const [label, ...rest] = line.split(/\s+/);
+    const chars = rest.join('');
     if (!/^(\*?[一-鿿])+$/.test(chars)) throw new Error(`${where}：字段只能是汉字和 * 标记，得到「${chars}」`);
     const row = [];
     for (let j = 0; j < chars.length; j++) {
       if (chars[j] === '*') { cur.blue.add(chars[j + 1]); row.push(chars[++j]); }
       else row.push(chars[j]);
     }
-    cur.rows.push(row);
+    cur.lessons.push({ label, chars: row });
   });
   if (!tables['写字表']) throw new Error(`${name}.txt 缺少「## 写字表」`);
   return { read: tables['识字表'] || null, write: tables['写字表'] };
@@ -214,13 +233,23 @@ for (const vol of VOLUMES) {
 
   const isNew = edition === '2024新版';
   const seenRead = isNew ? seenNew : new Set([...seenNew, ...seenOld]);
+  // 课的顺序以识字表为准，写字表里独有的课插在它前一课之后
+  const lessons = [];
+  const lessonOf = (label, afterIdx) => {
+    let i = lessons.findIndex((l) => l.label === label);
+    if (i < 0) { i = afterIdx + 1; lessons.splice(i, 0, { label, read: [], write: [] }); }
+    return i;
+  };
   let read = [];
   if (src.read) {
-    const flat = src.read.rows.flat();
     const dropped = [];
-    for (const ch of flat) {
-      if (seenRead.has(ch) || read.includes(ch)) dropped.push(ch);
-      else read.push(ch);
+    let at = -1;
+    for (const les of src.read.lessons) {
+      at = lessonOf(les.label, at);
+      for (const ch of les.chars) {
+        if (seenRead.has(ch) || read.includes(ch)) dropped.push(ch);
+        else { read.push(ch); lessons[at].read.push(ch); }
+      }
     }
     if (src.read.blue) {
       const wrongBlue = [...src.read.blue].filter((ch) => !dropped.includes(ch));
@@ -237,7 +266,14 @@ for (const vol of VOLUMES) {
     read.forEach((ch) => (isNew ? seenNew : seenOld).add(ch));
   }
 
-  const write = [...new Set(src.write.rows.flat())];
+  const write = [];
+  let at = -1;
+  for (const les of src.write.lessons) {
+    at = lessonOf(les.label, at);
+    for (const ch of les.chars) {
+      if (!write.includes(ch)) { write.push(ch); lessons[at].write.push(ch); }
+    }
+  }
   const wnote = `${vol.name} 写字表：${write.length} 字，书上标注 ${src.write.total}`;
   if (write.length !== src.write.total) fail(wnote); else console.log('✓ ' + wnote);
   const notRead = write.filter((ch) => !seenNew.has(ch) && !seenOld.has(ch));
@@ -247,7 +283,9 @@ for (const vol of VOLUMES) {
   const noStroke = [...read, ...write].filter((ch) => !existsSync(join(root, 'public/hanzi-data', `${ch}.json`)));
   if (noStroke.length) warnings.push(`${vol.name} 有字缺笔画数据：${noStroke.join('')}`);
 
-  out.push({ ...vol, edition, source: hasPdf ? 'pdf' : 'transcript', read, write });
+  const empty = lessons.filter((l) => !l.read.length && !l.write.length).map((l) => l.label);
+  if (empty.length) warnings.push(`${vol.name} 有课去重后没有新字：${empty.join('、')}`);
+  out.push({ ...vol, edition, source: hasPdf ? 'pdf' : 'transcript', lessons, read, write });
 }
 
 for (const w of warnings) console.warn('! ' + w);
