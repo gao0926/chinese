@@ -76,9 +76,13 @@ export default function WriterCard({ char, firstWord, onNotFound }) {
         return;
       }
       setLabel(useNames ? `第 ${i + 1} 笔 · ${nameList[i]}` : `第 ${i + 1} 笔`);
-      speak(useNames ? nameList[i] : `第${i + 1}笔`);
+      // 笔画名读完 1～2 秒，短笔画的动画几百毫秒就结束：动画和语音都完成了才进下一笔，否则语音会被下一句掐掉
+      const spoken = speak(useNames ? nameList[i] : `第${i + 1}笔`);
       writer.animateStroke(i, {
-        onComplete: () => setTimeout(() => step(i + 1), SPEEDS[speedRef.current].delay),
+        onComplete: () => spoken.then(() => {
+          if (token !== playTokenRef.current) return;
+          setTimeout(() => step(i + 1), SPEEDS[speedRef.current].delay);
+        }),
       });
     };
     setTimeout(() => step(0), 250);
