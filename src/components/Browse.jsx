@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import volumes from '../data/gradeLists.json';
 
-const GRADES = ['一', '二', '三', '四', '五', '六'];
 const STORAGE_KEY = 'browse-pick';
 
+// 年级 / 册次 / 表名都从数据推导，脚本改了收录范围这里自动跟着变
+const GRADES = [...new Map(volumes.map((v) => [v.grade, v.name.replace(/[上下]册$/, '')]))];
+const TABLES = [['read', '识字表 · 会认'], ['write', '写字表 · 会写']];
 const findVol = (grade, term) => volumes.find((v) => v.grade === grade && v.term === term);
 
 function loadPick() {
   try {
     const p = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (p && findVol(p.grade, p.term) && ['read', 'write'].includes(p.table)) return p;
+    if (p && findVol(p.grade, p.term) && TABLES.some(([k]) => k === p.table)) return p;
   } catch { /* 无存储或解析失败时用默认 */ }
-  return { grade: 1, term: '上', table: 'write' };
+  return { grade: volumes[0].grade, term: volumes[0].term, table: 'write' };
 }
 
 export default function Browse({ current, onSelect }) {
@@ -21,52 +23,45 @@ export default function Browse({ current, onSelect }) {
   }, [pick]);
 
   const vol = findVol(pick.grade, pick.term);
-  // 六年级只有写字表
-  const table = vol.read.length ? pick.table : 'write';
-  const chars = vol[table];
+  const terms = volumes.filter((v) => v.grade === pick.grade).map((v) => v.term);
+  const tables = TABLES.filter(([k]) => vol[k].length > 0); // 六年级只有写字表
+  const table = tables.some(([k]) => k === pick.table) ? pick.table : tables[0][0];
+
+  const seg = (items, isActive, onPick) => (
+    <div className="seg">
+      {items.map(([key, label]) => (
+        <span
+          key={key}
+          className={'tab seg-item' + (isActive(key) ? ' active' : '')}
+          onClick={() => onPick(key)}
+        >{label}</span>
+      ))}
+    </div>
+  );
 
   return (
     <section className="browse">
       <div className="browse-head">
         <h2>课本生字<em>·</em>点一个学一个</h2>
         <div className="tabs">
-          {GRADES.map((g, i) => (
+          {GRADES.map(([g, label]) => (
             <span
               key={g}
-              className={'tab' + (pick.grade === i + 1 ? ' active' : '')}
-              onClick={() => setPick({ ...pick, grade: i + 1 })}
-            >{g}年级</span>
+              className={'tab' + (pick.grade === g ? ' active' : '')}
+              onClick={() => setPick({ ...pick, grade: g })}
+            >{label}</span>
           ))}
         </div>
       </div>
       <div className="browse-sub">
-        <div className="seg">
-          {['上', '下'].map((t) => (
-            <span
-              key={t}
-              className={'seg-item' + (pick.term === t ? ' active' : '')}
-              onClick={() => setPick({ ...pick, term: t })}
-            >{t}册</span>
-          ))}
-        </div>
-        <div className="seg">
-          {vol.read.length > 0 && (
-            <span
-              className={'seg-item' + (table === 'read' ? ' active' : '')}
-              onClick={() => setPick({ ...pick, table: 'read' })}
-            >识字表 · 会认 {vol.read.length} 字</span>
-          )}
-          <span
-            className={'seg-item' + (table === 'write' ? ' active' : '')}
-            onClick={() => setPick({ ...pick, table: 'write' })}
-          >写字表 · 会写 {vol.write.length} 字</span>
-        </div>
+        {seg(terms.map((t) => [t, `${t}册`]), (t) => pick.term === t, (t) => setPick({ ...pick, term: t }))}
+        {seg(tables.map(([k, label]) => [k, `${label} ${vol[k].length} 字`]), (k) => table === k, (k) => setPick({ ...pick, table: k }))}
         <span className={'edition' + (vol.edition === '旧版' ? ' old' : '')}>
           {vol.edition === '旧版' ? '旧版教材（新版 2027 年春发行）' : '2024 新版教材'}
         </span>
       </div>
       <div className="char-grid">
-        {chars.map((ch) => (
+        {vol[table].map((ch) => (
           <div
             key={ch}
             className={'char-cell' + (ch === current ? ' current' : '')}

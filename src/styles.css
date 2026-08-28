@@ -9,6 +9,9 @@
   --sun:#F5B729;
   --sky:#4D8FD1;
   --card:#FFFFFF;
+  --tint-sun:#FDEBD2;
+  --tint-leaf:#E2F2E7;
+  --tint-sky:#E3EDF9;
   --line:3px solid var(--ink);
   --shadow:6px 6px 0 rgba(65,50,43,.16);
   --radius:20px;
@@ -175,9 +178,9 @@ select.btn{appearance:none;padding-right:14px}
 .stat .label{font-size:13px;color:var(--ink-soft);font-weight:700;letter-spacing:2px}
 .stat .value{font-family:'ZCOOL KuaiLe',sans-serif;font-size:26px;margin-top:4px}
 .stat .sub{font-size:13px;color:var(--ink-soft);font-weight:700;margin-top:2px}
-.stat:nth-child(1){background:#FDEBD2}
-.stat:nth-child(2){background:#E2F2E7}
-.stat:nth-child(3){background:#E3EDF9}
+.stat:nth-child(1){background:var(--tint-sun)}
+.stat:nth-child(2){background:var(--tint-leaf)}
+.stat:nth-child(3){background:var(--tint-sky)}
 
 .word-group{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
 .word-group:last-child{margin-bottom:0}
@@ -221,21 +224,19 @@ select.btn{appearance:none;padding-right:14px}
 }
 .tab.active{background:var(--ink);color:#fff}
 .browse-sub{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+/* 分段开关：一组 .tab 挤在一个胶囊里 */
 .seg{
   display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;
   background:#fff;box-shadow:3px 3px 0 rgba(65,50,43,.12);
 }
-.seg-item{
-  font-size:14px;font-weight:700;padding:7px 16px;cursor:pointer;
-  border-right:2px solid var(--ink);white-space:nowrap;
-}
-.seg-item:last-child{border-right:0}
-.seg-item.active{background:var(--sun)}
+.tab.seg-item{border:0;border-right:2px solid var(--ink);border-radius:0;padding:7px 16px;white-space:nowrap}
+.tab.seg-item:last-child{border-right:0}
+.tab.seg-item.active{background:var(--sun);color:var(--ink)}
 .edition{
   font-size:12px;font-weight:700;color:var(--ink-soft);
-  padding:4px 10px;border-radius:999px;background:#E2F2E7;
+  padding:4px 10px;border-radius:999px;background:var(--tint-leaf);
 }
-.edition.old{background:#FDEBD2;color:var(--red-deep)}
+.edition.old{background:var(--tint-sun);color:var(--red-deep)}
 .char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}
 .char-cell{
   font-family:'Kaiti SC','STKaiti','KaiTi',serif;

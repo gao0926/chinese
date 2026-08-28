@@ -92,7 +92,7 @@ export default function InfoCard({ info, onSelect }) {
               cap={10}
               onBadge={speakReading}
               emptyText="常用字里暂时没有找到同音字～"
-              renderItem={charChip('', '#E3EDF9')}
+              renderItem={charChip('', 'var(--tint-sky)')}
             />
           )}
       </div>
@@ -102,7 +102,7 @@ export default function InfoCard({ info, onSelect }) {
         <div className="chips">
           {similar.length === 0
             ? <span className="empty-note">这个字暂时没有收录形近字～</span>
-            : similar.map(charChip('', '#E2F2E7'))}
+            : similar.map(charChip('', 'var(--tint-leaf)'))}
         </div>
       </div>
 
