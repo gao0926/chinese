@@ -60,6 +60,29 @@ export function analyze(ch) {
   };
 }
 
+/* ── 拼音查字 ── */
+const TONE_OF = [['āēīōūǖ', 1], ['áéíóúǘ', 2], ['ǎěǐǒǔǚ', 3], ['àèìòùǜ', 4]];
+const toneOf = (py) => TONE_OF.find(([marks]) => [...py].some((c) => marks.includes(c)))?.[1] ?? 5;
+// 去调、ü 记作 v：'lǜ' -> 'lv'，'shuāng' -> 'shuang'
+const plainOf = (py) => py.replace(/[üǖǘǚǜ]/g, 'v').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let plainIndex = null; // 'shuang' -> [{ py: 'shuāng', tone: 1, chars }, ...] 按声调排
+export const isPinyinQuery = (s) => /^[a-zA-Züv]+[1-5]?$/.test(s.trim());
+export function pinyinLookup(query) {
+  if (!plainIndex) {
+    plainIndex = new Map();
+    for (const [py, chars] of Object.entries(pinyinIndex)) {
+      const key = plainOf(py);
+      if (!plainIndex.has(key)) plainIndex.set(key, []);
+      plainIndex.get(key).push({ py, tone: toneOf(py), chars });
+    }
+    for (const list of plainIndex.values()) list.sort((a, b) => a.tone - b.tone);
+  }
+  const m = query.trim().toLowerCase().replace(/ü|u:/g, 'v').match(/^([a-z]+)([1-5])?$/);
+  if (!m) return [];
+  const list = plainIndex.get(m[1]) || [];
+  return m[2] ? list.filter((g) => g.tone === +m[2]) : list;
+}
+
 const wordsCache = new Map(); // 字 -> Promise<{读音: [词]}>
 export function loadWords(ch) {
   if (!wordsCache.has(ch)) {

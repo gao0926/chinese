@@ -51,7 +51,15 @@ header{
 .logo h1{font-size:28px;letter-spacing:2px}
 .logo h1 span{color:var(--red)}
 .logo small{display:block;font-size:12px;color:var(--ink-soft);letter-spacing:4px;font-weight:400}
-.search{display:flex;gap:10px;align-items:center;justify-self:center}
+.search{display:flex;gap:10px;align-items:center;justify-self:center;position:relative}
+/* 拼音候选面板 */
+.py-panel{
+  position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  width:min(560px,calc(100vw - 32px));max-height:60vh;overflow:auto;
+  background:var(--card);border:var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:14px;z-index:60;
+}
+.py-panel .word-group{margin-bottom:8px}
 .search input{
   font-family:'Noto Sans SC',sans-serif;
   font-size:22px;text-align:center;
