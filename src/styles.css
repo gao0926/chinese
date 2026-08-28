@@ -220,7 +220,22 @@ select.btn{appearance:none;padding-right:14px}
   border:2px solid var(--ink);background:#fff;
 }
 .tab.active{background:var(--ink);color:#fff}
-.tab.placeholder{opacity:.55}
+.browse-sub{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.seg{
+  display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;
+  background:#fff;box-shadow:3px 3px 0 rgba(65,50,43,.12);
+}
+.seg-item{
+  font-size:14px;font-weight:700;padding:7px 16px;cursor:pointer;
+  border-right:2px solid var(--ink);white-space:nowrap;
+}
+.seg-item:last-child{border-right:0}
+.seg-item.active{background:var(--sun)}
+.edition{
+  font-size:12px;font-weight:700;color:var(--ink-soft);
+  padding:4px 10px;border-radius:999px;background:#E2F2E7;
+}
+.edition.old{background:#FDEBD2;color:var(--red-deep)}
 .char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}
 .char-cell{
   font-family:'Kaiti SC','STKaiti','KaiTi',serif;

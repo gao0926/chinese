@@ -1,0 +1,46 @@
+# 年级字表数据源
+
+`src/data/gradeLists.json`（12 册 × 识字表/写字表）由 `node scripts/build-grade-lists.mjs` 生成，
+不在构建链上，数据源变化时手动重跑。
+
+## 来源
+
+统编（部编）版小学语文教材，取自国家中小学智慧教育平台（basic.smartedu.cn）。
+
+| 册次 | 版本 | 取数方式 |
+|---|---|---|
+| 一上 二上 三上 四上 五上 六上 | 2024 新版（根据 2022 年版课程标准修订） | 官方 PDF 文字层，`pdftotext -bbox-layout` 按坐标解析 |
+| 一下 二下 三下 | 2024 新版 | PDF 需登录，改抓书末页面图片，人工目视转写到 `transcripts/` |
+| 四下 五下 六下 | 旧版（新版预计 2027 春发行） | TapXWorld/ChinaTextbook 仓库 PDF，文字层解析 |
+
+`textbooks/books.json` 记录各册在平台上的 id 与版本；PDF / 文字层 / 页面图片体积大且有版权，
+不入库（见 .gitignore）。重取时：目录接口
+`https://s-file-1.ykt.cbern.com.cn/zxx/ndrs/resources/tch_material/version/data_version.json`
+→ 各 part → 过滤「小学 · 语文 · 统编版」；详情接口
+`https://s-file-1.ykt.cbern.com.cn/zxx/ndrv2/resources/tch_material/details/{id}.json`
+→ `ti_items` 里 `ti_format=pdf`（把主机名里的 `-private` 去掉即公开地址，部分册次仍需登录）
+和 `ti_file_flag=image`（逐页 jpg，公开）。
+
+## 转写格式（transcripts/*.txt）
+
+```
+## 识字表
+识字1 霜吹落降飘游池入
+阅读5 *只很孤单…      ← * 标记书上蓝色的多音字（此前已学，不计入总数）
+共 410
+## 写字表
+…
+```
+
+## 校验规则（脚本内）
+
+- 每表解析出的新字数必须等于书末「（共 N 个字）」，否则报错不写文件。
+- 识字表跨册去重：新版册次只对新版谱系去重（教材按自身谱系标蓝字）；
+  旧版下册接在新版上册之后，新版提前教了不少字，去重后允许少于 N。
+- 已知教材自身跨册不一致（容忍 ±1）：二下第 16 课「永」在二上识字表已出现；
+  三下第 7 课「撒」标蓝但此前任何识字表都没有。
+- 另做提示：写字表中未在此前识字表出现的字、不在《通用规范汉字表》的字、缺笔画数据的字。
+
+## OCR 工具
+
+`ocr.swift`（macOS Vision）用于辅助定位页面，识别楷体识字表误差较大，最终以人工转写为准。

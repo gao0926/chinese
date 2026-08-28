@@ -7,3 +7,9 @@ public/hanzi-data/
 *.log
 .DS_Store
 .vercel
+# 年级字表数据源：教材 PDF/文字层/页面图片体积大且有版权，只保留转写与元数据
+data-src/textbooks/*.pdf
+data-src/textbooks/*.txt
+data-src/textbooks/pages/
+data-src/ocr
+data-src/textbooks/ocr_v1.json

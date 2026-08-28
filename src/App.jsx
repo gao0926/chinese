@@ -47,7 +47,7 @@ export default function App() {
           <WriterCard char={char} firstWord={info.firstWord} onNotFound={showToast} />
           <InfoCard info={info} onSelect={loadChar} />
         </section>
-        <Browse current={char} onSelect={loadChar} onToast={showToast} />
+        <Browse current={char} onSelect={loadChar} />
       </main>
       <footer>
         可可的语文学习之路 · 笔画数据 <a href="https://hanziwriter.org" target="_blank" rel="noreferrer">hanzi-writer</a>

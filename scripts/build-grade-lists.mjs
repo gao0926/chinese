@@ -1,0 +1,243 @@
+/**
+ * 生成年级字表 src/data/gradeLists.json（一次性运行，不在构建链上）。
+ *
+ * 数据源（见 data-src/README.md）：
+ *   - data-src/textbooks/<册名>.pdf   统编教材官方 PDF（有文字层），用 pdftotext -bbox-layout 取字坐标
+ *   - data-src/transcripts/<册名>.txt 无法下载 PDF 的册次，由书末页面图片人工转写
+ *   - data-src/textbooks/books.json  册次 → 版本（2024 新版 / 旧版）
+ *
+ * 校验：每表解析出的新字数必须等于书末「共 N 个字」；识字表中蓝色多音字（此前已学）
+ * 通过跨册去重剔除。校验不过直接报错退出，不写文件。
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const srcDir = join(root, 'data-src');
+const books = JSON.parse(readFileSync(join(srcDir, 'textbooks/books.json'), 'utf8'));
+const gsc8105 = new Set(JSON.parse(readFileSync(join(root, 'src/data/gsc8105.json'), 'utf8')));
+
+const GRADES = ['一', '二', '三', '四', '五', '六'];
+const VOLUMES = GRADES.flatMap((g, i) => [
+  { key: `${i + 1}a`, grade: i + 1, term: '上', name: `${g}年级上册` },
+  { key: `${i + 1}b`, grade: i + 1, term: '下', name: `${g}年级下册` },
+]);
+
+const isHan = (s) => /^[一-鿿]$/.test(s);
+const LABEL = /^(语文园地[一二三四五六七八]?|识字|阅读|汉语拼音|口语交际|习作|快乐读书吧|综合性学习)$/;
+
+/* 把一个 token 拆成表格里的汉字（带插值坐标）；标签、脚注、页脚等返回空 */
+function splitTableWord(w) {
+  const raw = w.t.replace(/[\s\d]/g, '');
+  if (!raw || raw.length > 20 || !/^[一-鿿]+$/.test(raw) || LABEL.test(raw)) return [];
+  const step = (w.x2 - w.x) / w.t.length;
+  const out = [];
+  for (let i = 0; i < w.t.length; i++) {
+    if (isHan(w.t[i])) out.push({ ...w, t: w.t[i], x: w.x + step * i, x2: w.x + step * (i + 1) });
+  }
+  return out;
+}
+
+/* ── PDF：按坐标解析 ── */
+function pdfWords(pdfPath) {
+  const xml = execFileSync('pdftotext', ['-bbox-layout', pdfPath, '-'], {
+    encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  const pages = [];
+  const pageRe = /<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g;
+  const lineRe = /<line[^>]*>([\s\S]*?)<\/line>/g;
+  const wordRe = /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g;
+  let pm;
+  while ((pm = pageRe.exec(xml))) {
+    const lines = [];
+    let lm;
+    while ((lm = lineRe.exec(pm[3]))) {
+      const words = [];
+      let wm;
+      while ((wm = wordRe.exec(lm[1]))) {
+        words.push({ x: +wm[1], y: +wm[2], x2: +wm[3], y2: +wm[4], t: wm[5] });
+      }
+      if (words.length) lines.push({ y: words[0].y, text: words.map((w) => w.t).join(''), words });
+    }
+    pages.push({ w: +pm[1], h: +pm[2], lines });
+  }
+  return pages;
+}
+
+/* 在全书后半部分找最后一次出现的标题行（避开目录页） */
+function findHeading(pages, title) {
+  let hit = null;
+  for (let p = Math.floor(pages.length / 2); p < pages.length; p++) {
+    for (const ln of pages[p].lines) {
+      if (ln.text.replace(/[①\s]/g, '') === title) hit = { p, y: ln.y };
+    }
+  }
+  if (!hit) throw new Error(`找不到标题「${title}」`);
+  return hit;
+}
+
+/* 取 [from, to) 之间的行，返回 { rows: [[字...] 按阅读顺序], total } */
+function extractTable(pages, from, to) {
+  let total = null;
+  const rows = [];
+  for (let p = from.p; p <= to.p && total == null; p++) {
+    const page = pages[p];
+    let lines = page.lines.filter((ln) =>
+      (p > from.p || ln.y > from.y) && (p < to.p || ln.y < to.y));
+    // 表以「（共 N 个字）」结束，之后（笔画名称表等）不再属于本表
+    const countLine = lines.find((l) => /共\s*\d+\s*个/.test(l.text));
+    if (countLine) {
+      total = +countLine.text.match(/共\s*(\d+)\s*个/)[1];
+      lines = lines.filter((l) => l.y < countLine.y);
+    }
+    if (process.env.DEBUG === 'lines') {
+      console.log(`--- page ${p} (${lines.length} lines)`);
+      for (const l of lines) console.log(`  y=${l.y.toFixed(0)} ${l.words.map((w) => `${w.t}@${w.x.toFixed(0)}`).join('|')}`);
+    }
+    // 表格里的字有时整行被合成一个 token（可能夹带课号/制表符），拆成单字并按宽度插值 x
+    const hanWords = lines.flatMap((ln) => ln.words
+      // 旧版 PDF 有倾斜的「统编版」水印：字号巨大或落在页面之外，还有零散单字
+      .filter((w) => w.x >= 0 && w.x2 <= page.w && w.y2 - w.y < 30
+        && !(ln.words.length === 1 && /^[统编版]$/.test(w.t)))
+      .flatMap(splitTableWord));
+    if (process.env.DEBUG) {
+      for (const ln of lines) {
+        const odd = ln.words.filter((w) => /[一-鿿]/.test(w.t) && !splitTableWord(w).length);
+        if (odd.length) console.log(`  REJECT p${p} y=${ln.y.toFixed(0)}: ${odd.map((w) => JSON.stringify(w.t)).join(' ')}`);
+      }
+    }
+    hanWords.sort((a, b) => a.y - b.y || a.x - b.x);
+    const yRows = [];
+    for (const w of hanWords) {
+      const last = yRows[yRows.length - 1];
+      if (last && Math.abs(last.y - w.y) < 4) last.words.push(w);
+      else yRows.push({ y: w.y, words: [w] });
+    }
+    // 分栏：靠课号 / 「语文园地」标签的 x 判定。低年级写字表整页双栏，识字表局部双栏，
+    // 左栏长行可能横跨到右栏位置，所以按「同一行是否有右栏标签」判断，无标签的续行看首字位置
+    const labels = lines.flatMap((ln) => ln.words
+      .filter((w) => /^\s*(\d+|语文园地)/.test(w.t))
+      .filter((w) => yRows.some((r) => Math.abs(r.y - w.y) < 8)));
+    const leftX = Math.min(...labels.map((w) => w.x));
+    const rightLabels = labels.filter((w) => w.x > leftX + page.w * 0.3);
+    const boundary = rightLabels.length ? (leftX + Math.min(...rightLabels.map((w) => w.x))) / 2 : Infinity;
+    const left = [], right = [];
+    for (const r of yRows) {
+      r.words.sort((a, b) => a.x - b.x);
+      const rl = rightLabels.find((w) => Math.abs(w.y - r.y) < 8);
+      const hasLeftLabel = labels.some((w) => w.x < boundary && Math.abs(w.y - r.y) < 8);
+      const cut = rl ? rl.x : (hasLeftLabel || r.words[0].x < boundary) ? Infinity : -Infinity;
+      const l = r.words.filter((w) => w.x < cut).map((w) => w.t);
+      const rr = r.words.filter((w) => w.x >= cut).map((w) => w.t);
+      if (l.length) left.push(l);
+      if (rr.length) right.push(rr);
+    }
+    rows.push(...left, ...right);
+  }
+  return { rows, total };
+}
+
+function fromPdf(name) {
+  const pages = pdfWords(join(srcDir, 'textbooks', `${name}.pdf`));
+  const write = findHeading(pages, '写字表');
+  const end = { p: pages.length - 1, y: Infinity };
+  let read = null;
+  try {
+    const rh = findHeading(pages, '识字表');
+    read = extractTable(pages, rh, write);
+  } catch { /* 六年级无识字表 */ }
+  const wt = extractTable(pages, write, end);
+  // 写字表之后还有笔画/偏旁/词语表：截到「共 N 个字」所在行为止
+  return { read, write: wt };
+}
+
+/* ── 人工转写 ── */
+function fromTranscript(name) {
+  const text = readFileSync(join(srcDir, 'transcripts', `${name}.txt`), 'utf8');
+  const tables = {};
+  let cur = null;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    const h = line.match(/^##\s*(识字表|写字表)/);
+    if (h) { cur = tables[h[1]] = { rows: [], total: null, blue: new Set() }; continue; }
+    if (!line || line.startsWith('#')) continue;
+    const c = line.match(/^共\s*(\d+)/);
+    if (c) { cur.total = +c[1]; continue; }
+    const chars = line.split(/\s+/).slice(1).join('');
+    const row = [];
+    for (let i = 0; i < chars.length; i++) {
+      if (chars[i] === '*') { cur.blue.add(chars[i + 1]); row.push(chars[++i]); }
+      else row.push(chars[i]);
+    }
+    cur.rows.push(row);
+  }
+  return { read: tables['识字表'] || null, write: tables['写字表'] };
+}
+
+/* ── 汇总 + 校验 ── */
+// 新版册次只对新版谱系去重（教材按自身谱系标注蓝字）；旧版下册接在新版之后，对全部已学去重
+const seenNew = new Set();
+const seenOld = new Set();
+const out = [];
+const warnings = [];
+let failed = false;
+const fail = (msg) => { failed = true; console.error('✗ ' + msg); };
+
+for (const vol of VOLUMES) {
+  const meta = books[vol.name];
+  if (!meta) { fail(`${vol.name}: books.json 缺少条目`); continue; }
+  const hasPdf = existsSync(join(srcDir, 'textbooks', `${vol.name}.pdf`))
+    && !existsSync(join(srcDir, 'transcripts', `${vol.name}.txt`));
+  const src = hasPdf ? fromPdf(vol.name) : fromTranscript(vol.name);
+  const edition = meta.edition === '2024' ? '2024新版' : '旧版';
+
+  const isNew = edition === '2024新版';
+  const seenRead = isNew ? seenNew : new Set([...seenNew, ...seenOld]);
+  let read = [];
+  if (src.read) {
+    const flat = src.read.rows.flat();
+    const dropped = [];
+    for (const ch of flat) {
+      if (seenRead.has(ch) || read.includes(ch)) dropped.push(ch);
+      else read.push(ch);
+    }
+    if (src.read.blue) {
+      const wrongBlue = [...src.read.blue].filter((ch) => !dropped.includes(ch));
+      const wrongNew = dropped.filter((ch) => !src.read.blue.has(ch));
+      if (wrongBlue.length) warnings.push(`${vol.name} 识字表：标为多音字但此前未学 ${wrongBlue.join('')}`);
+      if (wrongNew.length) warnings.push(`${vol.name} 识字表：未标多音字但此前已学 ${wrongNew.join('')}`);
+    }
+    const note = `${vol.name} 识字表：新字 ${read.length}，书上标注 ${src.read.total}，剔除已学 ${dropped.length}${dropped.length ? '（' + dropped.join('') + '）' : ''}`;
+    const diff = Math.abs(read.length - (src.read.total ?? NaN));
+    if (src.read.total == null) fail(`${vol.name} 识字表：找不到「共 N 个」`);
+    else if (diff === 0) console.log('✓ ' + note);
+    // 教材自身偶有跨册矛盾（如二下把二上已学的「永」再计一次），容忍 1 字
+    else if (diff <= 1) warnings.push(note + '（与书上标注差 1，教材跨册不一致）');
+    // 旧版下册接在新版上册之后，新版提前教了不少字，去重后必然少于书上标注，只要求不多
+    else if (edition === '旧版' && read.length < src.read.total && diff <= 60) warnings.push(note + '（旧版接新版，已学字更多，属预期）');
+    else fail(note);
+    read.forEach((ch) => (isNew ? seenNew : seenOld).add(ch));
+  }
+
+  const write = [...new Set(src.write.rows.flat())];
+  const wnote = `${vol.name} 写字表：${write.length} 字，书上标注 ${src.write.total}`;
+  if (write.length !== src.write.total) fail(wnote); else console.log('✓ ' + wnote);
+  const notRead = write.filter((ch) => !seenNew.has(ch) && !seenOld.has(ch));
+  if (notRead.length) warnings.push(`${vol.name} 写字表有 ${notRead.length} 字未出现在此前识字表：${notRead.join('')}`);
+  const unknown = [...read, ...write].filter((ch) => !gsc8105.has(ch));
+  if (unknown.length) warnings.push(`${vol.name} 有字不在通用规范汉字表：${unknown.join('')}`);
+  const noStroke = [...read, ...write].filter((ch) => !existsSync(join(root, 'public/hanzi-data', `${ch}.json`)));
+  if (noStroke.length) warnings.push(`${vol.name} 有字缺笔画数据：${noStroke.join('')}`);
+
+  out.push({ ...vol, edition, source: hasPdf ? 'pdf' : 'transcript', read, write });
+}
+
+for (const w of warnings) console.warn('! ' + w);
+if (failed) { console.error('校验失败，未写入文件'); process.exit(1); }
+
+writeFileSync(join(root, 'src/data/gradeLists.json'), JSON.stringify(out));
+const tr = out.reduce((n, v) => n + v.read.length, 0);
+const tw = out.reduce((n, v) => n + v.write.length, 0);
+console.log(`gradeLists.json: ${out.length} 册，识字 ${tr}，写字 ${tw}`);

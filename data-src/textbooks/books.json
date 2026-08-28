@@ -1,0 +1,65 @@
+{
+ "五年级下册": {
+  "id": "98172dc9-8fba-4da6-9fae-6a3d1166f038",
+  "title": "义务教育教科书·语文五年级下册",
+  "edition": "old"
+ },
+ "六年级下册": {
+  "id": "06422d77-21f1-45c3-b409-fa2947eee424",
+  "title": "义务教育教科书·语文六年级下册",
+  "edition": "old"
+ },
+ "四年级下册": {
+  "id": "53d6315e-5f90-42c4-904f-2d4e95fe99ed",
+  "title": "义务教育教科书·语文四年级下册",
+  "edition": "old"
+ },
+ "一年级上册": {
+  "id": "1c73b348-e8b6-47d6-84b0-6dbacbe28268",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文一年级上册",
+  "edition": "2024"
+ },
+ "一年级下册": {
+  "id": "b87e153f-a64c-451a-aa6c-6ed9ac7d6821",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文一年级下册",
+  "edition": "2024",
+  "image_base": "https://r1-ndr.ykt.cbern.com.cn/edu_product/esp/assets/b87e153f-a64c-451a-aa6c-6ed9ac7d6821.t/zh-CN/1772437264666/transcode/image"
+ },
+ "三年级上册": {
+  "id": "837f368e-fd4e-404a-ae3f-342d75bc0227",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文三年级上册",
+  "edition": "2024"
+ },
+ "三年级下册": {
+  "id": "8e107655-5128-451f-84e5-d158725c537b",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文三年级下册",
+  "edition": "2024",
+  "image_base": "https://r1-ndr.ykt.cbern.com.cn/edu_product/esp/assets/8e107655-5128-451f-84e5-d158725c537b.t/zh-CN/1772437266029/transcode/image"
+ },
+ "二年级上册": {
+  "id": "2ce8f153-7bff-4c97-b6db-9aac414fea19",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文二年级上册",
+  "edition": "2024"
+ },
+ "二年级下册": {
+  "id": "0f93b83e-b3c2-4a5d-8acd-ea460ab962d4",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文二年级下册",
+  "edition": "2024",
+  "image_base": "https://r1-ndr.ykt.cbern.com.cn/edu_product/esp/assets/0f93b83e-b3c2-4a5d-8acd-ea460ab962d4.t/zh-CN/1772437265301/transcode/image"
+ },
+ "五年级上册": {
+  "id": "aabf2e4a-3ceb-4e86-8804-22c10223cc57",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文五年级上册",
+  "edition": "2024"
+ },
+ "六年级上册": {
+  "id": "2e3dc199-9c42-486b-bbee-7731bd0ee227",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文六年级上册",
+  "edition": "2024"
+ },
+ "四年级上册": {
+  "id": "5cd7e623-5c38-4602-871a-3fba8a551db2",
+  "title": "（根据2022年版课程标准修订）义务教育教科书·语文四年级上册",
+  "edition": "2024"
+ }
+}
