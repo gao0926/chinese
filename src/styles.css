@@ -31,7 +31,7 @@ body{
 /* ───────── header ───────── */
 header{
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;
-  padding:calc(18px + env(safe-area-inset-top)) 28px 18px; /* 全屏 Web App 下避开状态栏/刘海 */
+  padding:18px 28px;
   background:var(--card);
   border-bottom:var(--line);
   position:sticky;top:0;z-index:50;

@@ -4,10 +4,12 @@ import volumes from '../data/gradeLists.json';
 const GRADES = ['一', '二', '三', '四', '五', '六'];
 const STORAGE_KEY = 'browse-pick';
 
+const findVol = (grade, term) => volumes.find((v) => v.grade === grade && v.term === term);
+
 function loadPick() {
   try {
     const p = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (p && GRADES[p.grade - 1] && ['上', '下'].includes(p.term) && ['read', 'write'].includes(p.table)) return p;
+    if (p && findVol(p.grade, p.term) && ['read', 'write'].includes(p.table)) return p;
   } catch { /* 无存储或解析失败时用默认 */ }
   return { grade: 1, term: '上', table: 'write' };
 }
@@ -18,7 +20,7 @@ export default function Browse({ current, onSelect }) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pick)); } catch { /* 忽略 */ }
   }, [pick]);
 
-  const vol = volumes.find((v) => v.grade === pick.grade && v.term === pick.term);
+  const vol = findVol(pick.grade, pick.term);
   // 六年级只有写字表
   const table = vol.read.length ? pick.table : 'write';
   const chars = vol[table];

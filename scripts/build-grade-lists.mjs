@@ -139,18 +139,14 @@ function extractTable(pages, from, to) {
   return { rows, total };
 }
 
-function fromPdf(name) {
-  const pages = pdfWords(join(srcDir, 'textbooks', `${name}.pdf`));
+function fromPdf(vol) {
+  const pages = pdfWords(join(srcDir, 'textbooks', `${vol.name}.pdf`));
   const write = findHeading(pages, '写字表');
   const end = { p: pages.length - 1, y: Infinity };
-  let read = null;
-  try {
-    const rh = findHeading(pages, '识字表');
-    read = extractTable(pages, rh, write);
-  } catch { /* 六年级无识字表 */ }
-  const wt = extractTable(pages, write, end);
-  // 写字表之后还有笔画/偏旁/词语表：截到「共 N 个字」所在行为止
-  return { read, write: wt };
+  // 只有六年级没有识字表；其他年级找不到标题就是解析失败，必须报错
+  const read = vol.grade === 6 ? null : extractTable(pages, findHeading(pages, '识字表'), write);
+  // 写字表之后还有笔画/偏旁/词语表，extractTable 截到「共 N 个字」所在行为止
+  return { read, write: extractTable(pages, write, end) };
 }
 
 /* ── 人工转写 ── */
@@ -158,21 +154,25 @@ function fromTranscript(name) {
   const text = readFileSync(join(srcDir, 'transcripts', `${name}.txt`), 'utf8');
   const tables = {};
   let cur = null;
-  for (const raw of text.split('\n')) {
+  text.split('\n').forEach((raw, i) => {
     const line = raw.trim();
+    const where = `${name}.txt 第 ${i + 1} 行`;
     const h = line.match(/^##\s*(识字表|写字表)/);
-    if (h) { cur = tables[h[1]] = { rows: [], total: null, blue: new Set() }; continue; }
-    if (!line || line.startsWith('#')) continue;
+    if (h) { cur = tables[h[1]] = { rows: [], total: null, blue: new Set() }; return; }
+    if (!line || line.startsWith('#')) return;
+    if (!cur) throw new Error(`${where}：内容出现在「## 识字表/写字表」标题之前`);
     const c = line.match(/^共\s*(\d+)/);
-    if (c) { cur.total = +c[1]; continue; }
+    if (c) { cur.total = +c[1]; return; }
     const chars = line.split(/\s+/).slice(1).join('');
+    if (!/^(\*?[一-鿿])+$/.test(chars)) throw new Error(`${where}：字段只能是汉字和 * 标记，得到「${chars}」`);
     const row = [];
-    for (let i = 0; i < chars.length; i++) {
-      if (chars[i] === '*') { cur.blue.add(chars[i + 1]); row.push(chars[++i]); }
-      else row.push(chars[i]);
+    for (let j = 0; j < chars.length; j++) {
+      if (chars[j] === '*') { cur.blue.add(chars[j + 1]); row.push(chars[++j]); }
+      else row.push(chars[j]);
     }
     cur.rows.push(row);
-  }
+  });
+  if (!tables['写字表']) throw new Error(`${name}.txt 缺少「## 写字表」`);
   return { read: tables['识字表'] || null, write: tables['写字表'] };
 }
 
@@ -185,13 +185,32 @@ const warnings = [];
 let failed = false;
 const fail = (msg) => { failed = true; console.error('✗ ' + msg); };
 
+/* 识字表新字数与书上标注的已知偏差（精确钉死，其他任何偏差都报错）：
+ *   二下 449/450：第 16 课「永」二上已学，教材仍计为新字
+ *   三下 251/250：第 7 课「撒」标蓝（此前已学）但任何识字表都没有它
+ *   四下/五下：旧版接在新版上册之后，新版提前教了不少字，去重后少于书上标注 */
+const KNOWN_READ_COUNTS = { 二年级下册: 449, 三年级下册: 251, 四年级下册: 211, 五年级下册: 164 };
+const EDITIONS = { 2024: '2024新版', old: '旧版' };
+
+/* 平台下载失败时会留下 401 的 HTML 小文件，不能当 PDF 用 */
+const isRealPdf = (p) => existsSync(p) && readFileSync(p).subarray(0, 5).toString() === '%PDF-';
+
+try { execFileSync('pdftotext', ['-v'], { stdio: 'ignore' }); } catch {
+  console.error('需要 poppler 的 pdftotext（brew install poppler）'); process.exit(1);
+}
+
 for (const vol of VOLUMES) {
   const meta = books[vol.name];
   if (!meta) { fail(`${vol.name}: books.json 缺少条目`); continue; }
-  const hasPdf = existsSync(join(srcDir, 'textbooks', `${vol.name}.pdf`))
-    && !existsSync(join(srcDir, 'transcripts', `${vol.name}.txt`));
-  const src = hasPdf ? fromPdf(vol.name) : fromTranscript(vol.name);
-  const edition = meta.edition === '2024' ? '2024新版' : '旧版';
+  const edition = EDITIONS[meta.edition];
+  if (!edition) { fail(`${vol.name}: books.json 的 edition「${meta.edition}」未知，只认 ${Object.keys(EDITIONS).join('/')}`); continue; }
+  const hasTranscript = existsSync(join(srcDir, 'transcripts', `${vol.name}.txt`));
+  const hasPdf = !hasTranscript && isRealPdf(join(srcDir, 'textbooks', `${vol.name}.pdf`));
+  if (!hasTranscript && !hasPdf) {
+    fail(`${vol.name}: 既无 data-src/transcripts/${vol.name}.txt 也无可用 PDF，取数方法见 data-src/README.md`);
+    continue;
+  }
+  const src = hasPdf ? fromPdf(vol) : fromTranscript(vol.name);
 
   const isNew = edition === '2024新版';
   const seenRead = isNew ? seenNew : new Set([...seenNew, ...seenOld]);
@@ -210,14 +229,11 @@ for (const vol of VOLUMES) {
       if (wrongNew.length) warnings.push(`${vol.name} 识字表：未标多音字但此前已学 ${wrongNew.join('')}`);
     }
     const note = `${vol.name} 识字表：新字 ${read.length}，书上标注 ${src.read.total}，剔除已学 ${dropped.length}${dropped.length ? '（' + dropped.join('') + '）' : ''}`;
-    const diff = Math.abs(read.length - (src.read.total ?? NaN));
+    const expected = KNOWN_READ_COUNTS[vol.name] ?? src.read.total;
     if (src.read.total == null) fail(`${vol.name} 识字表：找不到「共 N 个」`);
-    else if (diff === 0) console.log('✓ ' + note);
-    // 教材自身偶有跨册矛盾（如二下把二上已学的「永」再计一次），容忍 1 字
-    else if (diff <= 1) warnings.push(note + '（与书上标注差 1，教材跨册不一致）');
-    // 旧版下册接在新版上册之后，新版提前教了不少字，去重后必然少于书上标注，只要求不多
-    else if (edition === '旧版' && read.length < src.read.total && diff <= 60) warnings.push(note + '（旧版接新版，已学字更多，属预期）');
-    else fail(note);
+    else if (read.length !== expected) fail(note + `，应为 ${expected}`);
+    else if (expected !== src.read.total) warnings.push(note + '（已知偏差）');
+    else console.log('✓ ' + note);
     read.forEach((ch) => (isNew ? seenNew : seenOld).add(ch));
   }
 
