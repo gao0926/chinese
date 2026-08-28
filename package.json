@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-hanzi-data.mjs",
+    "predev": "node scripts/build-data.mjs && node scripts/copy-hanzi-data.mjs",
     "dev": "vite",
     "prebuild": "node scripts/build-data.mjs && node scripts/copy-hanzi-data.mjs",
     "build": "vite build",

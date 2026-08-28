@@ -3,7 +3,7 @@ import Header from './components/Header';
 import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
 import Browse from './components/Browse';
-import { analyze, isHanzi } from './lib/dict';
+import { analyze, isHanzi, loadWords, withWords } from './lib/dict';
 import { unlockSpeech } from './lib/speech';
 
 export default function App() {
@@ -37,7 +37,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [showToast]);
 
-  const info = useMemo(() => analyze(char), [char]);
+  const base = useMemo(() => analyze(char), [char]);
+  const [words, setWords] = useState({});
+  useEffect(() => {
+    let alive = true;
+    setWords({});
+    loadWords(char).then((w) => alive && setWords(w));
+    return () => { alive = false; };
+  }, [char]);
+  const info = useMemo(() => withWords(base, words), [base, words]);
 
   return (
     <>
@@ -52,6 +60,7 @@ export default function App() {
       <footer>
         可可的语文学习之路 · 笔画数据 <a href="https://hanziwriter.org" target="_blank" rel="noreferrer">hanzi-writer</a>
         　字典数据 <a href="https://theajack.github.io/cnchar/" target="_blank" rel="noreferrer">cnchar</a>
+        　词语读音 <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noreferrer">CC-CEDICT</a>（CC BY-SA 4.0）
       </footer>
       <div id="toast" className={toast ? 'show' : ''}>{toast}</div>
     </>

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 public/hanzi-data/
+public/words/
 .vercel/
 .playwright-mcp/
 *.png
@@ -16,3 +17,4 @@ data-src/textbooks/ocr_v1.json
 
 # 站点图标要入库（上面的 *.png 规则只是为了挡截图）
 !public/*.png
+data-src/cedict_ts.u8
