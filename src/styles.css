@@ -374,3 +374,35 @@ footer a{color:var(--ink-soft)}
 .tian.mini{width:140px;height:140px;cursor:pointer}
 .demo-char{font-size:14px;font-weight:700;color:var(--ink-soft)}
 .demo-hint{font-size:13px;color:var(--ink-soft);max-width:220px}
+
+/* ───────── 三视图导航 ───────── */
+.view-off{display:none}
+.browse{margin-top:0}
+.desk-tabs{display:flex;gap:8px;justify-self:end}
+.desk-tab{
+  font-family:'ZCOOL KuaiLe','Noto Sans SC',sans-serif;font-size:16px;
+  padding:9px 16px;border-radius:999px;cursor:pointer;
+  border:var(--line);background:#fff;color:var(--ink);
+  display:inline-flex;gap:6px;align-items:center;
+  box-shadow:3px 3px 0 rgba(65,50,43,.15);
+}
+.desk-tab.on{background:var(--ink);color:#fff}
+.tabbar-bottom{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:120;
+  background:var(--card);border-top:var(--line);
+  padding:6px 10px calc(8px + env(safe-area-inset-bottom));gap:8px;
+}
+.tabbar-bottom .tab-btn{
+  flex:1;border:2px solid transparent;background:none;border-radius:14px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;
+  font-family:'Noto Sans SC',sans-serif;color:var(--ink);
+}
+.tabbar-bottom .ico{font-size:22px;line-height:1.15}
+.tabbar-bottom .txt{font-size:12px;font-weight:700}
+.tabbar-bottom .tab-btn.on{background:var(--tint-sun);border-color:var(--ink);box-shadow:2.5px 2.5px 0 rgba(65,50,43,.15)}
+@media (max-width:760px){
+  .desk-tabs{display:none}
+  .tabbar-bottom{display:flex}
+  main{padding-bottom:12px}
+  footer{padding-bottom:calc(74px + env(safe-area-inset-bottom))} /* 给底部 tab 让位 */
+}

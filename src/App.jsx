@@ -8,13 +8,31 @@ import Dictation from './components/Dictation';
 import PrintSheet from './components/PrintSheet';
 import { analyze, isHanzi, loadWords, withWords } from './lib/dict';
 import { unlockSpeech } from './lib/speech';
+import { VIEWS } from './views';
+
+const VIEW_KEY = 'view-pick';
+
+function loadView() {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (VIEWS.some(([k]) => k === v)) return v;
+  } catch { /* 用默认 */ }
+  return 'cha';
+}
 
 export default function App() {
   const [char, setChar] = useState('好');
+  const [view, _setView] = useState(loadView);
   const [toast, setToast] = useState('');
   const [dictation, setDictation] = useState(null); // { title, chars }
   const [printing, setPrinting] = useState(null); // { title, chars }
   const toastTimer = useRef(null);
+
+  const setView = useCallback((v) => {
+    _setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* 忽略 */ }
+    window.scrollTo({ top: 0 });
+  }, []);
 
   // iOS：首次触摸时解锁语音合成
   useEffect(() => {
@@ -33,14 +51,15 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(''), 2200);
   }, []);
 
+  /* 从任何视图点字都切到「查字」开始练；课本/偏旁视图保持挂载，切回时状态还在 */
   const loadChar = useCallback((ch) => {
     if (!isHanzi(ch)) {
       showToast('请输入一个汉字哦～');
       return;
     }
     setChar(ch);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [showToast]);
+    setView('cha');
+  }, [showToast, setView]);
 
   const base = useMemo(() => analyze(char), [char]);
   const [words, setWords] = useState({});
@@ -54,19 +73,23 @@ export default function App() {
 
   return (
     <>
-      <Header char={char} onSearch={loadChar} />
+      <Header char={char} onSearch={loadChar} view={view} onView={setView} />
       <main>
-        <section className="detail">
+        <section className={'detail' + (view === 'cha' ? '' : ' view-off')}>
           <WriterCard char={char} firstWord={info.firstWord} onNotFound={showToast} />
           <InfoCard info={info} onSelect={loadChar} />
         </section>
-        <Browse
-          current={char}
-          onSelect={loadChar}
-          onDictate={(title, chars) => setDictation({ title, chars })}
-          onPrint={(title, chars) => setPrinting({ title, chars })}
-        />
-        <RadicalPark onSelect={loadChar} />
+        <div className={view === 'ke' ? '' : 'view-off'}>
+          <Browse
+            current={char}
+            onSelect={loadChar}
+            onDictate={(title, chars) => setDictation({ title, chars })}
+            onPrint={(title, chars) => setPrinting({ title, chars })}
+          />
+        </div>
+        <div className={view === 'pian' ? '' : 'view-off'}>
+          <RadicalPark onSelect={loadChar} />
+        </div>
       </main>
       {printing && <PrintSheet title={printing.title} chars={printing.chars} onClose={() => setPrinting(null)} />}
       {dictation && (
@@ -82,6 +105,14 @@ export default function App() {
         　字典数据 <a href="https://theajack.github.io/cnchar/" target="_blank" rel="noreferrer">cnchar</a>
         　词语读音 <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noreferrer">CC-CEDICT</a>（CC BY-SA 4.0）
       </footer>
+      <nav className="tabbar-bottom">
+        {VIEWS.map(([k, ico, label]) => (
+          <button key={k} className={'tab-btn' + (view === k ? ' on' : '')} onClick={() => setView(k)}>
+            <span className="ico">{ico}</span>
+            <span className="txt">{label}</span>
+          </button>
+        ))}
+      </nav>
       <div id="toast" className={toast ? 'show' : ''}>{toast}</div>
     </>
   );

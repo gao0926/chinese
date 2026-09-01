@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { isHanzi, isPinyinQuery, pinyinLookup } from '../lib/dict';
+import { VIEWS } from '../views';
 
 const MAX_PER_TONE = 24;
 
-export default function Header({ char, onSearch }) {
+export default function Header({ char, onSearch, view, onView }) {
   const [value, setValue] = useState(char);
   const [ghost, setGhost] = useState('');
   const composing = useRef(false);
@@ -85,6 +86,13 @@ export default function Header({ char, onSearch }) {
           </div>
         )}
       </div>
+      <nav className="desk-tabs">
+        {VIEWS.map(([k, ico, label]) => (
+          <button key={k} className={'desk-tab' + (view === k ? ' on' : '')} onClick={() => onView(k)}>
+            {ico} {label}
+          </button>
+        ))}
+      </nav>
     </header>
   );
 }

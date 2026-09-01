@@ -72,8 +72,14 @@ function RadicalDemo({ char }) {
 
 export default function RadicalPark({ onSelect }) {
   const [picked, setPicked] = useState(null);
+  const detailRef = useRef(null);
   const related = picked ? relatedOf(picked) : [];
   const exWithRad = picked ? [...picked.ex] : [];
+
+  // 网格很高，展开详情时把详情卡滚进视野
+  useEffect(() => {
+    if (picked) detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [picked]);
 
   return (
     <section className="browse radical-park">
@@ -93,7 +99,7 @@ export default function RadicalPark({ onSelect }) {
         ))}
       </div>
       {picked && (
-        <div className="card radical-detail">
+        <div className="card radical-detail" ref={detailRef}>
           <div className="radical-title">
             <span className="rg-big kuaile">{picked.g}</span>
             <div>
