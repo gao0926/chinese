@@ -72,22 +72,29 @@ function speakLocal(text) {
 /* 云端音频 blob 缓存：同一文本只下载一次，播放零延迟 */
 let cloudFailures = 0;
 const cloudBroken = () => cloudFailures >= 3;
-const audioCache = new Map(); // text -> Promise<{ url: objectURL, end: 实际发声结束秒数 }>
+const audioCache = new Map(); // text -> Promise<{ url: objectURL, blob }>
+const endCache = new Map(); // text -> Promise<实际发声结束秒数>
 
-/* 云端合成的片段尾部有 0.7～1.3 秒静音；解码一次找到最后一个有声采样，播放到那里就算读完 */
+/* 云端合成的片段尾部有 0.7～1.3 秒静音；解码找到最后一个有声采样，播放到那里就算读完。
+ * 解码只在这段第一次真正播放时做（预取一批时不解码），结果缓存 */
 let audioCtx = null;
 const SILENCE = 0.02; // 归一化幅度阈值
-async function voicedEnd(buf) {
-  try {
-    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
-    const decoded = await audioCtx.decodeAudioData(buf);
-    const pcm = decoded.getChannelData(0);
-    let i = pcm.length - 1;
-    while (i > 0 && Math.abs(pcm[i]) < SILENCE) i--;
-    return i / decoded.sampleRate + 0.15;
-  } catch {
-    return Infinity; // 解不了就等 ended
+function voicedEnd(text, blob) {
+  if (!endCache.has(text)) {
+    endCache.set(text, (async () => {
+      try {
+        audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await audioCtx.decodeAudioData(await blob.arrayBuffer());
+        const pcm = decoded.getChannelData(0);
+        let i = pcm.length - 1;
+        while (i > 0 && Math.abs(pcm[i]) < SILENCE) i--;
+        return i / decoded.sampleRate + 0.15;
+      } catch {
+        return Infinity; // 解不了就等 ended
+      }
+    })());
   }
+  return endCache.get(text);
 }
 
 function fetchAudioURL(text) {
@@ -98,9 +105,9 @@ function fetchAudioURL(text) {
         if (!r.ok) throw new Error(`tts http ${r.status}`);
         return r.blob();
       })
-      .then(async (b) => {
+      .then((b) => {
         cloudFailures = 0;
-        return { url: URL.createObjectURL(b), end: await voicedEnd(await b.arrayBuffer()) };
+        return { url: URL.createObjectURL(b), blob: b };
       });
     p.catch(() => {
       cloudFailures++;
@@ -129,12 +136,14 @@ export function speak(text) {
     clearTimeout(speakTimer);
   } catch { /* 忽略 */ }
   return fetchAudioURL(text)
-    .then(({ url, end }) => {
+    .then(({ url, blob }) => {
       if (token !== speakSeq) return undefined; // 已有更新的一句
       const a = ensureAudio();
       a.pause();
       a.src = url; // 注意：改 src 会派发 emptied，不能拿它当结束信号
       a.currentTime = 0;
+      let end = Infinity; // 解码好之前先按 ended 算
+      voicedEnd(text, blob).then((v) => { end = v; });
       return new Promise((resolve) => {
         const done = () => {
           for (const ev of ['ended', 'error', 'timeupdate']) a.removeEventListener(ev, onEvent);

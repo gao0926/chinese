@@ -7,7 +7,7 @@
  * （cnchar 自己的多音词注音不准，如「班长」会归到 cháng），CEDICT 没有的词才回退 cnchar
  * CC-CEDICT（CC BY-SA 4.0）首次运行自动下载到 data-src/cedict_ts.u8。
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -19,6 +19,23 @@ import radical from 'cnchar-radical';
 cnchar.use(poly, words, radical);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/* predev/prebuild 每次都跑到这里：输入没变就跳过全量重建（CEDICT + jieba 解析要好几秒）。FORCE=1 强制重建 */
+{
+  const mtime = (p) => (existsSync(p) ? statSync(p).mtimeMs : 0);
+  const out = mtime(join(root, 'src/data/generated.json'));
+  const inputs = [
+    fileURLToPath(import.meta.url),
+    join(root, 'src/data/common3500.json'),
+    join(root, 'src/data/gsc8105.json'),
+    join(root, 'data-src/cedict_ts.u8'),
+    join(root, 'data-src/jieba-dict.txt'),
+  ].map(mtime);
+  if (!process.env.FORCE && out > 0 && existsSync(join(root, 'public/words/好.json')) && inputs.every((t) => t < out)) {
+    console.log('generated.json 与 public/words 已是最新，跳过重建（FORCE=1 可强制）');
+    process.exit(0);
+  }
+}
 const chars = JSON.parse(readFileSync(join(root, 'src/data/common3500.json'), 'utf8'));
 // 同音字用全表 8105 字（一级 3500 / 二级 3000 / 三级 1605），避免常用读音组为空
 const allChars = JSON.parse(readFileSync(join(root, 'src/data/gsc8105.json'), 'utf8'));
@@ -142,23 +159,28 @@ allChars.forEach((ch, i) => {
   const groups = {};
   const groupOf = (word) => {
     const idx = [...word].indexOf(ch);
-    if (idx < 0) return null;
-    let syl = cedict.get(word)?.syls[idx];
+    if (idx < 0) return {};
+    const fromCedict = cedict.get(word)?.syls[idx];
+    let syl = fromCedict;
     if (!syl) {
       fellBack++;
       syl = cnchar.spell(word, 'tone', 'low', 'array')[idx];
     }
     // 先按带调精确匹配，再按不带调匹配（轻声、变调），都不中则归默认读音
-    return rs.find((r) => r === syl)
+    const py = rs.find((r) => r === syl)
       || rs.find((r) => stripTone(r) === stripTone(syl || ''))
       || rs[0];
+    return { py, fromCedict, idx };
   };
   const w = cnchar.words(ch) || [];
   for (const word of (Array.isArray(w[0]) ? w.flat() : w)) {
-    const py = groupOf(word);
+    const { py, fromCedict, idx } = groupOf(word);
     if (!py) continue;
-    const cncharPy = cnchar.spell(word, 'tone', 'low', 'array')[[...word].indexOf(ch)];
-    if (py !== (rs.find((r) => r === cncharPy) || rs[0])) fixed++;
+    // 「修正数」统计：只有 CEDICT 命中时才可能与 cnchar 注音不同，此时才值得再算一次对照
+    if (fromCedict) {
+      const cncharPy = cnchar.spell(word, 'tone', 'low', 'array')[idx];
+      if (py !== (rs.find((r) => r === cncharPy) || rs[0])) fixed++;
+    }
     (groups[py] ??= []).push(word);
   }
   // cnchar 词表覆盖太窄：某读音词太少时按频次补 jieba 常用词。
@@ -167,7 +189,7 @@ allChars.forEach((ch, i) => {
   for (const word of [...(EXTRA_WORDS[ch] || []), ...(candidatesOf.get(ch) || [])]) {
     if (Object.values(groups).some((g) => g.includes(word))) continue;
     if (!EXTRA_WORDS[ch]?.includes(word) && !cedict.get(word)?.ok) continue;
-    const py = groupOf(word);
+    const { py } = groupOf(word);
     if (!py) continue;
     if ((groups[py] ??= []).length < MIN_WORDS) { groups[py].push(word); supplemented++; }
   }

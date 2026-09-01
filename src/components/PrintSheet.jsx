@@ -1,26 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { loadCharData } from '../lib/charData';
-import { analyze } from '../lib/dict';
+import generated from '../data/generated.json';
 
 const TRACE = 2; // 描红格数
 const BLANK = 5; // 空格数
 
 /* 一课的田字格字帖：屏幕上是预览，打印时只剩纸面内容（见 styles.css 的 @media print） */
 export default function PrintSheet({ title, chars, onClose }) {
-  const [strokes, setStrokes] = useState({}); // 字 -> 笔画路径列表（null = 无数据）
+  const [strokes, setStrokes] = useState(null); // 字 -> 笔画路径列表（null 值 = 无数据）
 
+  // 整册字帖有几百行，全部取齐后一次性渲染，避免每个字到达都重建整页 SVG
   useEffect(() => {
     document.body.classList.add('printing');
     let alive = true;
-    chars.forEach((ch) => {
-      loadCharData(ch)
-        .then((d) => alive && setStrokes((s) => ({ ...s, [ch]: d.strokes })))
-        .catch(() => alive && setStrokes((s) => ({ ...s, [ch]: null })));
+    Promise.allSettled(chars.map((ch) => loadCharData(ch))).then((rs) => {
+      if (!alive) return;
+      setStrokes(Object.fromEntries(chars.map((ch, i) => [ch, rs[i].status === 'fulfilled' ? rs[i].value.strokes : null])));
     });
     return () => { alive = false; document.body.classList.remove('printing'); };
   }, [chars]);
 
-  const loaded = chars.every((ch) => ch in strokes);
+  const pinyinOf = useMemo(() => Object.fromEntries(chars.map((ch) => [ch, generated.readings[ch]?.[0] || ''])), [chars]);
+  const loaded = strokes != null;
 
   return (
     <div className="print-sheet">
@@ -36,8 +37,8 @@ export default function PrintSheet({ title, chars, onClose }) {
       <div className="sheet">
         <h2 className="sheet-title">{title} · 写字表　姓名：＿＿＿＿　日期：＿＿＿＿</h2>
         {chars.map((ch) => {
-          const py = analyze(ch).pinyins[0] || '';
-          const paths = strokes[ch] || [];
+          const py = pinyinOf[ch];
+          const paths = strokes?.[ch] || [];
           return (
             <div className="sheet-row" key={ch}>
               <div className="sheet-cells">
