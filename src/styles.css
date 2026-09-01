@@ -347,3 +347,30 @@ footer a{color:var(--ink-soft)}
   .sheet{box-shadow:none;width:auto;padding:0}
   .tz.trace{color:#c8c8c8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ───────── 偏旁乐园 ───────── */
+.radical-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin-bottom:16px}
+.radical-cell{
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;cursor:pointer;
+  background:#fff;border:2px solid var(--ink);border-radius:12px;
+  box-shadow:3px 3px 0 rgba(65,50,43,.12);
+  transition:transform .12s,background .12s;
+}
+.radical-cell:hover{transform:translateY(-3px) rotate(-2deg);background:#FDF3DC}
+.radical-cell.current{background:var(--leaf);color:#fff}
+.radical-cell .rg{font-size:30px;line-height:1.2}
+.radical-cell .rn{font-size:12px;font-weight:700}
+.radical-detail{display:flex;flex-direction:column;gap:16px}
+.radical-title{display:flex;align-items:center;gap:16px}
+.rg-big{
+  font-size:56px;line-height:1;width:84px;height:84px;flex:0 0 auto;
+  display:grid;place-items:center;color:var(--red-deep);
+  background:#FFFDF7;border:3px solid var(--grid-red);border-radius:14px;
+}
+.radical-title h3{font-size:24px}
+.radical-tip{margin-top:6px;font-size:15px;color:var(--ink-soft);font-weight:700}
+.radical-demos{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.radical-demo{display:flex;flex-direction:column;align-items:center;gap:4px}
+.tian.mini{width:140px;height:140px;cursor:pointer}
+.demo-char{font-size:14px;font-weight:700;color:var(--ink-soft)}
+.demo-hint{font-size:13px;color:var(--ink-soft);max-width:220px}

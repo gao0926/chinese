@@ -3,6 +3,7 @@ import Header from './components/Header';
 import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
 import Browse from './components/Browse';
+import RadicalPark from './components/RadicalPark';
 import Dictation from './components/Dictation';
 import PrintSheet from './components/PrintSheet';
 import { analyze, isHanzi, loadWords, withWords } from './lib/dict';
@@ -65,6 +66,7 @@ export default function App() {
           onDictate={(title, chars) => setDictation({ title, chars })}
           onPrint={(title, chars) => setPrinting({ title, chars })}
         />
+        <RadicalPark onSelect={loadChar} />
       </main>
       {printing && <PrintSheet title={printing.title} chars={printing.chars} onClose={() => setPrinting(null)} />}
       {dictation && (
