@@ -1,3 +1,12 @@
+# 数据源
+
+## 组词（scripts/build-data.mjs）
+
+词源三级：cnchar 词表（优先）→ jieba 词频表（MIT，某读音不足 6 词时按频次补，
+要求 2–4 字、全在 8105 表内、CEDICT 有词条且非专有名词/粗俗词）→ 脚本内 EXTRA_WORDS 手工兜底
+（姓氏、省份简称、拟声字）。词的逐字读音以 CC-CEDICT 为准归组。
+cedict_ts.u8 与 jieba-dict.txt 首次运行自动下载，不入库。
+
 # 年级字表数据源
 
 `src/data/gradeLists.json`（12 册 × 识字表/写字表）由 `node scripts/build-grade-lists.mjs` 生成，
