@@ -233,24 +233,40 @@ for (const vol of VOLUMES) {
 
   const isNew = edition === '2024新版';
   const seenRead = isNew ? seenNew : new Set([...seenNew, ...seenOld]);
-  // 课的顺序以识字表为准，写字表里独有的课插在它前一课之后
+  // 课的顺序以识字表为准，写字表里独有的课插在它前一课之后。
+  // 不带序号的「语文园地·N课后」两表可能挂在不同的 N 后（某表缺了中间几课），
+  // 匹配不到时在「本表下一课之前」找一个还没有这类字的园地合并，避免同一处园地拆成两个课
   const lessons = [];
-  const lessonOf = (label, afterIdx) => {
+  const lessonOf = (label, afterIdx, kind, nextKnownIdx) => {
     let i = lessons.findIndex((l) => l.label === label);
+    if (i < 0 && /^语文园地/.test(label) && kind) {
+      const end = nextKnownIdx < 0 ? lessons.length : nextKnownIdx;
+      const cand = lessons.slice(afterIdx + 1, end)
+        .findIndex((l) => /^语文园地/.test(l.label) && !l[kind].length);
+      if (cand >= 0) i = afterIdx + 1 + cand;
+    }
     if (i < 0) { i = afterIdx + 1; lessons.splice(i, 0, { label, read: [], write: [] }); }
     return i;
+  };
+  // 本表后续第一个已在合并列表中的课的位置（园地合并的搜索边界）
+  const nextKnown = (tableLessons, i) => {
+    for (const les of tableLessons.slice(i + 1)) {
+      const at = lessons.findIndex((l) => l.label === les.label);
+      if (at >= 0) return at;
+    }
+    return -1;
   };
   let read = [];
   if (src.read) {
     const dropped = [];
     let at = -1;
-    for (const les of src.read.lessons) {
-      at = lessonOf(les.label, at);
+    src.read.lessons.forEach((les, i) => {
+      at = lessonOf(les.label, at, 'read', nextKnown(src.read.lessons, i));
       for (const ch of les.chars) {
         if (seenRead.has(ch) || read.includes(ch)) dropped.push(ch);
         else { read.push(ch); lessons[at].read.push(ch); }
       }
-    }
+    });
     if (src.read.blue) {
       const wrongBlue = [...src.read.blue].filter((ch) => !dropped.includes(ch));
       const wrongNew = dropped.filter((ch) => !src.read.blue.has(ch));
@@ -268,12 +284,12 @@ for (const vol of VOLUMES) {
 
   const write = [];
   let at = -1;
-  for (const les of src.write.lessons) {
-    at = lessonOf(les.label, at);
+  src.write.lessons.forEach((les, i) => {
+    at = lessonOf(les.label, at, 'write', nextKnown(src.write.lessons, i));
     for (const ch of les.chars) {
       if (!write.includes(ch)) { write.push(ch); lessons[at].write.push(ch); }
     }
-  }
+  });
   const wnote = `${vol.name} 写字表：${write.length} 字，书上标注 ${src.write.total}`;
   if (write.length !== src.write.total) fail(wnote); else console.log('✓ ' + wnote);
   const notRead = write.filter((ch) => !seenNew.has(ch) && !seenOld.has(ch));

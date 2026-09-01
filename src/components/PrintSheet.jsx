@@ -47,10 +47,16 @@ export default function PrintSheet({ title, chars, onClose }) {
                 {Array.from({ length: BLANK }, (_, i) => <div className="tz" key={'b' + i} />)}
               </div>
               <div className="sheet-order">
+                {/* 每条笔画路径只定义一次，累积帧用 <use> 引用——整册字帖上万个 path 的 d 串会把打印预览拖垮 */}
+                <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+                  <defs>{paths.map((d, j) => <path key={j} id={`s-${ch}-${j}`} d={d} />)}</defs>
+                </svg>
                 {paths.map((_, i) => (
                   <svg viewBox="0 0 1024 1024" key={i}>
                     <g transform="translate(0, 900) scale(1, -1)">
-                      {paths.slice(0, i + 1).map((d, j) => <path key={j} d={d} fill={j === i ? '#c0392b' : '#b8b8b8'} />)}
+                      {paths.slice(0, i + 1).map((_, j) => (
+                        <use key={j} href={`#s-${ch}-${j}`} fill={j === i ? '#c0392b' : '#b8b8b8'} />
+                      ))}
                     </g>
                   </svg>
                 ))}

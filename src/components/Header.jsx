@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { isHanzi, isPinyinQuery, pinyinLookup } from '../lib/dict';
+import volumes from '../data/gradeLists.json';
 import { VIEWS } from '../views';
 
 const MAX_PER_TONE = 24;
+
+// 回车直接选字时按「课本里学得越早越常用」排序（输 hao 应得到一下就学的「好」，
+// 而不是声调组排前面的「蒿」或二上才学的「号」）
+let curriculum;
+const curriculumRank = (c) => {
+  if (!curriculum) {
+    curriculum = new Map();
+    volumes.flatMap((v) => [...v.write, ...v.read]).forEach((ch, i) => {
+      if (!curriculum.has(ch)) curriculum.set(ch, i);
+    });
+  }
+  return curriculum.get(c) ?? Infinity;
+};
 
 export default function Header({ char, onSearch, view, onView }) {
   const [value, setValue] = useState(char);
@@ -18,9 +32,13 @@ export default function Header({ char, onSearch, view, onView }) {
     const s = String(v ?? value).trim();
     const c = s.charAt(0);
     if (isHanzi(c)) onSearch(c);
-    // 拼音只有一个声调组时回车直接取最常用的字；多个声调让孩子在面板里点
-    else if (candidates.length === 1 && candidates[0].chars.length) onSearch(candidates[0].chars[0]);
-    else if (c && !candidates.length) onSearch(c);
+    else if (candidates.length) {
+      // 回车选最常用的候选：课本里最早学的字；都不在课本里就取第一组第一个
+      const pool = candidates.flatMap((g) => g.chars.slice(0, 8));
+      onSearch(pool.reduce((best, x) => (curriculumRank(x) < curriculumRank(best) ? x : best), pool[0]));
+    }
+    // 拼音打错了（无候选）：面板上已有「没有读 xx 的常用字」提示，回车不做别的
+    else if (c && !isPinyinQuery(s)) onSearch(c);
   };
 
   /* 聚焦时旧字「隐现」为占位提示，可直接输入新字；没输入就离开则恢复 */

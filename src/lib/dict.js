@@ -86,9 +86,15 @@ export function pinyinLookup(query) {
 const wordsCache = new Map(); // 字 -> Promise<{读音: [词]}>
 export function loadWords(ch) {
   if (!wordsCache.has(ch)) {
-    wordsCache.set(ch, fetch(`/words/${encodeURIComponent(ch)}.json`)
-      .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({})));
+    const p = fetch(`/words/${encodeURIComponent(ch)}.json`)
+      .then((r) => {
+        if (r.ok) return r.json();
+        if (r.status === 404) return {}; // 这个字确实没有组词，缓存住
+        throw new Error(`words http ${r.status}`);
+      })
+      // 网络抖动不能永久缓存成「无组词」：清掉缓存，下次再试
+      .catch(() => { wordsCache.delete(ch); return {}; });
+    wordsCache.set(ch, p);
   }
   return wordsCache.get(ch);
 }
@@ -97,7 +103,8 @@ export function loadWords(ch) {
 export function withWords(info, grouped) {
   const wordGroups = info.pinyins.map((py) => ({ py, words: grouped[py] || [] }));
   const defaultWords = wordGroups[0]?.words || [];
-  // 听写用的例词：默认读音里最短的双字词，读出来就是这个字的常用音
-  const firstWord = [...defaultWords].sort((a, b) => a.length - b.length).find((w) => w.length >= 2) || null;
+  // 听写用的例词：默认读音里最短的双字词，读出来就是这个字的常用音；必须真的含这个字
+  const firstWord = [...defaultWords].sort((a, b) => a.length - b.length)
+    .find((w) => w.length >= 2 && w.includes(info.char)) || null;
   return { ...info, wordGroups, firstWord };
 }

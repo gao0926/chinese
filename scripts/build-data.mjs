@@ -40,13 +40,19 @@ const chars = JSON.parse(readFileSync(join(root, 'src/data/common3500.json'), 'u
 // 同音字用全表 8105 字（一级 3500 / 二级 3000 / 三级 1605），避免常用读音组为空
 const allChars = JSON.parse(readFileSync(join(root, 'src/data/gsc8105.json'), 'utf8'));
 
+/* 下载出错时绝不能把 404/429 的错误页写进缓存文件（existsSync 会让坏文件永远被复用） */
+async function download(url) {
+  console.log(`下载 ${url} …`);
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`下载失败 HTTP ${r.status}：${url}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
 /* ── CC-CEDICT ── */
 const CEDICT_URL = 'https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz';
 const cedictPath = join(root, 'data-src/cedict_ts.u8');
 if (!existsSync(cedictPath)) {
-  console.log('下载 CC-CEDICT …');
-  const gz = await (await fetch(CEDICT_URL)).arrayBuffer();
-  writeFileSync(cedictPath, gunzipSync(Buffer.from(gz)));
+  writeFileSync(cedictPath, gunzipSync(await download(CEDICT_URL)));
 }
 
 const TONE_MARKS = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', ü: 'ǖǘǚǜ' };
@@ -84,8 +90,7 @@ console.log(`CC-CEDICT: ${cedict.size} 词`);
 const JIEBA_URL = 'https://raw.githubusercontent.com/fxsjy/jieba/master/jieba/dict.txt';
 const jiebaPath = join(root, 'data-src/jieba-dict.txt');
 if (!existsSync(jiebaPath)) {
-  console.log('下载 jieba 词频表 …');
-  writeFileSync(jiebaPath, Buffer.from(await (await fetch(JIEBA_URL)).arrayBuffer()));
+  writeFileSync(jiebaPath, await download(JIEBA_URL));
 }
 
 // 字 -> 候选词（按频次降序）。只要 2~4 字、全在 8105 表内的词；词性标注不可靠，不拿它过滤

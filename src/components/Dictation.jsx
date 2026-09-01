@@ -15,6 +15,8 @@ export default function Dictation({ title, chars, onClose, onPick }) {
   const [results, setResults] = useState([]); // { ch, mistakes, skipped }
   const [flash, setFlash] = useState('');
   const [size, setSize] = useState(300);
+  const sizeRef = useRef(300);
+  sizeRef.current = size;
   const promptRef = useRef({}); // ch -> 播报文本
   const done = index >= chars.length;
   const ch = chars[index];
@@ -44,6 +46,7 @@ export default function Dictation({ title, chars, onClose, onPick }) {
   }, [index, chars, promptFor]);
 
   const finish = useCallback((mistakes, skipped) => {
+    setFlash('');
     setResults((r) => [...r, { ch, mistakes, skipped }]);
     setIndex((i) => i + 1);
   }, [ch]);
@@ -52,7 +55,7 @@ export default function Dictation({ title, chars, onClose, onPick }) {
     if (done || !targetRef.current) return undefined;
     const target = targetRef.current;
     target.innerHTML = '';
-    const inner = size - 8;
+    const inner = sizeRef.current - 8;
     let alive = true;
     const writer = HanziWriter.create(target, ch, {
       ...WRITER_STYLE,
@@ -76,7 +79,15 @@ export default function Dictation({ title, chars, onClose, onPick }) {
     const t = setTimeout(say, 300);
     return () => { alive = false; clearTimeout(t); writerRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, size, done]);
+  }, [index, done]);
+
+  // 旋转/工具栏引起的尺寸变化只缩放，不能重建（重建会清掉写到一半的进度和错笔数）
+  useEffect(() => {
+    const inner = size - 8;
+    try {
+      writerRef.current?.updateDimensions({ width: inner, height: inner, padding: Math.round(inner * 0.106) });
+    } catch { /* 实例尚未就绪时忽略 */ }
+  }, [size]);
 
   if (done) {
     const right = results.filter((r) => !r.skipped && r.mistakes <= PASS_MISTAKES);

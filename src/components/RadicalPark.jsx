@@ -25,17 +25,23 @@ function RadicalDemo({ char }) {
   const writerRef = useRef(null);
   const dataRef = useRef(null);
   const tokenRef = useRef(0);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const target = targetRef.current;
     target.innerHTML = '';
     tokenRef.current++;
+    const token = tokenRef.current;
+    setFailed(false);
     writerRef.current = HanziWriter.create(target, char, {
       ...WRITER_STYLE,
       width: 132, height: 132, padding: 14,
       strokeAnimationSpeed: 0.9, delayBetweenStrokes: 350,
-      charDataLoader: (c, onComplete) => {
-        loadCharData(c).then((d) => { dataRef.current = d; onComplete(d); }).catch(() => {});
+      charDataLoader: (c, onComplete, onError) => {
+        loadCharData(c)
+          .then((d) => { dataRef.current = d; onComplete(d); })
+          // 必须走 onError，否则 hanzi-writer 的加载 Promise 永远悬着，格子点了没反应还没提示
+          .catch((e) => { if (token === tokenRef.current) setFailed(true); onError(e); });
       },
     });
     return () => { tokenRef.current++; writerRef.current = null; };
@@ -64,6 +70,7 @@ function RadicalDemo({ char }) {
       <div className="tian mini" onClick={play}>
         {GRID_LINES}
         <div ref={targetRef} className="writer-target" />
+        {failed && <span className="empty-note demo-failed">笔画数据加载失败</span>}
       </div>
       <span className="demo-char">{char}</span>
     </div>

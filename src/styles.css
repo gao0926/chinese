@@ -406,3 +406,4 @@ footer a{color:var(--ink-soft)}
   main{padding-bottom:12px}
   footer{padding-bottom:calc(74px + env(safe-area-inset-bottom))} /* 给底部 tab 让位 */
 }
+.demo-failed{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px;background:rgba(255,253,247,.9)}

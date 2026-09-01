@@ -62,14 +62,14 @@ export default function App() {
   }, [showToast, setView]);
 
   const base = useMemo(() => analyze(char), [char]);
-  const [words, setWords] = useState({});
+  const [words, setWords] = useState({ ch: char, map: {} });
   useEffect(() => {
     let alive = true;
-    setWords({});
-    loadWords(char).then((w) => alive && setWords(w));
+    loadWords(char).then((map) => alive && setWords({ ch: char, map }));
     return () => { alive = false; };
   }, [char]);
-  const info = useMemo(() => withWords(base, words), [base, words]);
+  // 组词是异步到的，只有属于当前字的那份才能用（否则换字后的第一帧会拿上一个字的词）
+  const info = useMemo(() => withWords(base, words.ch === char ? words.map : {}), [base, words, char]);
 
   return (
     <>
