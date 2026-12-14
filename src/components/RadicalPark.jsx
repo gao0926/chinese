@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
 import { GRID_LINES, WRITER_STYLE } from './TianGrid';
-import { RADICALS } from '../data/radicals';
+import { RADICALS, teachingStrokes } from '../data/radicals';
 import generated from '../data/generated.json';
 import volumes from '../data/gradeLists.json';
 import { loadCharData } from '../lib/charData';
 import { strokeNamesOf } from '../lib/dict';
-import { speak } from '../lib/speech';
+import { speak, stopSpeech } from '../lib/speech';
 
 const WRITE_SET = new Set(volumes.flatMap((v) => v.write));
 const READ_SET = new Set(volumes.flatMap((v) => v.read));
@@ -14,6 +14,7 @@ const MAX_RELATED = 16;
 
 /* 课本要求会写的字排前面，其次会认的，再其他常用字 */
 function relatedOf(r) {
+  if (r.related) return [...r.related];
   const list = generated.radicalIndex[r.key || r.g] || [];
   const rank = (c) => (WRITE_SET.has(c) ? 0 : READ_SET.has(c) ? 1 : 2);
   return [...list].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_RELATED);
@@ -31,33 +32,35 @@ function RadicalDemo({ char }) {
     const target = targetRef.current;
     target.innerHTML = '';
     tokenRef.current++;
-    const token = tokenRef.current;
+    let alive = true;
     setFailed(false);
     writerRef.current = HanziWriter.create(target, char, {
       ...WRITER_STYLE,
       width: 132, height: 132, padding: 14,
       strokeAnimationSpeed: 0.9, delayBetweenStrokes: 350,
-      charDataLoader: (c, onComplete, onError) => {
-        loadCharData(c)
-          .then((d) => { dataRef.current = d; onComplete(d); })
-          // 必须走 onError，否则 hanzi-writer 的加载 Promise 永远悬着，格子点了没反应还没提示
-          .catch((e) => { if (token === tokenRef.current) setFailed(true); onError(e); });
+      charDataLoader: async (c) => {
+        const data = await loadCharData(c);
+        const radStrokes = teachingStrokes(c, data.strokes.length);
+        if (!radStrokes.length) throw new Error('缺少偏旁标注');
+        const demo = { ...data, radStrokes };
+        if (alive) dataRef.current = demo;
+        return demo;
       },
+      onLoadCharDataError: () => { if (alive) setFailed(true); },
     });
-    return () => { tokenRef.current++; writerRef.current = null; };
+    return () => { alive = false; tokenRef.current++; writerRef.current = null; stopSpeech(); };
   }, [char]);
 
   const play = async () => {
     const writer = writerRef.current;
     const rad = dataRef.current?.radStrokes;
     const token = ++tokenRef.current;
-    if (!writer) return;
-    if (!rad?.length) { writer.animateCharacter(); return; } // 数据里没标偏旁笔画：整字演示
+    if (!writer || !rad?.length) return;
     const names = strokeNamesOf(char);
     writer.hideCharacter();
     for (const i of rad) {
       if (token !== tokenRef.current) return;
-      const spoken = names[i] ? speak(names[i]) : Promise.resolve();
+      const spoken = names.length === dataRef.current.strokes.length && names[i] ? speak(names[i]) : Promise.resolve();
       await new Promise((done) => writer.animateStroke(i, { onComplete: done }));
       await spoken;
     }
@@ -77,7 +80,7 @@ function RadicalDemo({ char }) {
   );
 }
 
-export default function RadicalPark({ onSelect }) {
+export default function RadicalPark({ onSelect, active }) {
   const [picked, setPicked] = useState(null);
   const detailRef = useRef(null);
   const related = picked ? relatedOf(picked) : [];
@@ -105,7 +108,7 @@ export default function RadicalPark({ onSelect }) {
           </div>
         ))}
       </div>
-      {picked && (
+      {active && picked && (
         <div className="card radical-detail" ref={detailRef}>
           <div className="radical-title">
             <span className="rg-big kuaile">{picked.g}</span>
@@ -120,7 +123,7 @@ export default function RadicalPark({ onSelect }) {
           </div>
           {related.length > 0 && (
             <div className="section">
-              <h3><span className="dot" style={{ background: 'var(--red)' }} />带{picked.name}的字（点一个学一个）</h3>
+              <h3><span className="dot" style={{ background: 'var(--red)' }} />{picked.related ? `带${picked.name}的字` : `部首索引 · ${picked.key || picked.g}`}（点一个学一个）</h3>
               <div className="chips">
                 {related.map((c) => (
                   <span key={c} className="chip radical-char" onClick={() => onSelect(c)}>{c}</span>

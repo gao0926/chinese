@@ -1,3 +1,5 @@
+import { fetchWithin } from './fetch.js';
+
 /* 中文朗读：优先用 /api/tts 云端神经语音（自然真人音色），
  * 失败时退回浏览器 Web Speech。
  * iOS 限制：音频与语音合成都必须由首次用户触摸「解锁」。 */
@@ -49,31 +51,48 @@ export function unlockSpeech() {
 
 const MAX_WAIT = 8000; // 播放事件不来时的保底，避免等待方卡死
 
-let speakTimer = null;
-/* 浏览器自带语音；返回读完（或无法读）时 resolve 的 Promise */
-function speakLocal(text) {
+// 每次朗读的下载、播放和本地回退共享一个取消信号。
+let current = null;
+export function stopSpeech() {
+  current?.abort();
+  current = null;
+  audioEl?.pause();
+  try {
+    if (hasTTS) speechSynthesis.cancel();
+  } catch { /* 平台拒绝取消语音时仍可用云端播放 */ }
+}
+
+function speakLocal(text, signal) {
   return new Promise((resolve) => {
-    if (!hasTTS) { resolve(); return; }
-    try {
-      if (speechSynthesis.paused) speechSynthesis.resume();
-      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-      clearTimeout(speakTimer);
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-CN';
-      if (zhVoice) u.voice = zhVoice;
-      u.rate = 0.75;
-      u.onend = u.onerror = () => resolve();
-      speakTimer = setTimeout(() => speechSynthesis.speak(u), 60);
-      setTimeout(resolve, MAX_WAIT);
-    } catch { resolve(); }
+    if (!hasTTS || signal.aborted) { resolve(false); return; }
+    const cancel = () => finish(false);
+    const finish = (ok) => {
+      clearTimeout(start);
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', cancel);
+      resolve(ok);
+    };
+    const start = setTimeout(() => {
+      try {
+        if (speechSynthesis.paused) speechSynthesis.resume();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'zh-CN';
+        if (zhVoice) u.voice = zhVoice;
+        u.rate = 0.75;
+        u.onend = () => finish(true);
+        u.onerror = cancel;
+        speechSynthesis.speak(u);
+      } catch { cancel(); }
+    }, 60);
+    const timeout = setTimeout(() => { cancel(); speechSynthesis.cancel(); }, MAX_WAIT);
+    signal.addEventListener('abort', cancel, { once: true });
   });
 }
 
-/* 云端音频 blob 缓存：同一文本只下载一次，播放零延迟 */
 let cloudFailures = 0;
-const cloudBroken = () => cloudFailures >= 3;
-const audioCache = new Map(); // text -> Promise<{ url: objectURL, blob }>
-const endCache = new Map(); // text -> Promise<实际发声结束秒数>
+let retryAfter = 0;
+const audioCache = new Map();
+const endCache = new Map();
 
 /* 云端合成的片段尾部有 0.7～1.3 秒静音；解码找到最后一个有声采样，播放到那里就算读完。
  * 解码只在这段第一次真正播放时做（预取一批时不解码），结果缓存 */
@@ -97,66 +116,79 @@ function voicedEnd(text, blob) {
   return endCache.get(text);
 }
 
-function fetchAudioURL(text) {
-  if (cloudBroken()) return Promise.reject(new Error('cloud tts disabled'));
-  if (!audioCache.has(text)) {
-    const p = fetch(`/api/tts?t=${encodeURIComponent(text)}`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`tts http ${r.status}`);
-        return r.blob();
-      })
-      .then((b) => {
-        cloudFailures = 0;
-        return { url: URL.createObjectURL(b), blob: b };
-      });
-    p.catch(() => {
-      cloudFailures++;
-      audioCache.delete(text);
-    });
-    audioCache.set(text, p);
+// 预取和播放复用同一下载。切题仅取消播放者，下载自身受 4 秒上限约束。
+function fetchAudioBlob(text) {
+  if (audioCache.has(text)) return audioCache.get(text);
+  if (Date.now() < retryAfter) return Promise.reject(new Error('tts cooldown'));
+  const task = fetchWithin(`/api/tts?t=${encodeURIComponent(text)}`, async (r) => {
+    if (!r.ok || !r.headers.get('content-type')?.startsWith('audio/')) throw new Error('tts unavailable');
+    const blob = await r.blob();
+    if (!blob.size) throw new Error('empty audio');
+    cloudFailures = 0;
+    retryAfter = 0;
+    return blob;
+  }, 4000).catch((error) => {
+    audioCache.delete(text);
+    if (++cloudFailures >= 3) retryAfter = Date.now() + 30000;
+    throw error;
+  });
+  audioCache.set(text, task);
+  if (audioCache.size > 96) {
+    const oldest = audioCache.keys().next().value;
+    audioCache.delete(oldest);
+    endCache.delete(oldest);
   }
-  return audioCache.get(text);
+  return task;
 }
 
-/* 预取一批语音（如当前字的全部笔画名），不播放 */
 export function prefetchSpeech(texts) {
-  for (const t of texts) fetchAudioURL(t).catch(() => {});
+  for (const t of texts) fetchAudioBlob(t).catch(() => {});
 }
 
-let speakSeq = 0;
-let interruptPending = null; // 正在播放那一句的「结束」回调，新的一句开始时调用它
-/* 朗读一句；返回的 Promise 在读完时 resolve（被更新的一句打断、出错、超时也会 resolve），
- * 逐笔播放靠它把动画节奏对齐到语音 */
-export function speak(text) {
-  if (!text) return Promise.resolve();
-  const token = ++speakSeq;
-  interruptPending?.();
-  try {
-    if (hasTTS && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
-    clearTimeout(speakTimer);
-  } catch { /* 忽略 */ }
-  return fetchAudioURL(text)
-    .then(({ url, blob }) => {
-      if (token !== speakSeq) return undefined; // 已有更新的一句
-      const a = ensureAudio();
+function playCloud(text, blob, signal) {
+  const a = ensureAudio();
+  const url = URL.createObjectURL(blob);
+  a.src = url;
+  let end = Infinity;
+  voicedEnd(text, blob).then((v) => { end = v; });
+  return new Promise((resolve) => {
+    const finish = (ok) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', fail);
+      a.onended = a.onerror = a.ontimeupdate = null;
       a.pause();
-      a.src = url; // 注意：改 src 会派发 emptied，不能拿它当结束信号
-      a.currentTime = 0;
-      let end = Infinity; // 解码好之前先按 ended 算
-      voicedEnd(text, blob).then((v) => { end = v; });
-      return new Promise((resolve) => {
-        const done = () => {
-          for (const ev of ['ended', 'error', 'timeupdate']) a.removeEventListener(ev, onEvent);
-          if (interruptPending === done) interruptPending = null;
-          resolve();
-        };
-        // 真正的发声结束后就算读完，尾部静音让它自己放完
-        const onEvent = (e) => { if (e.type !== 'timeupdate' || a.currentTime >= end) done(); };
-        interruptPending = done;
-        for (const ev of ['ended', 'error', 'timeupdate']) a.addEventListener(ev, onEvent);
-        setTimeout(done, MAX_WAIT);
-        a.play().catch(() => (token === speakSeq ? speakLocal(text) : Promise.resolve()).then(done));
-      });
-    })
-    .catch(() => (token === speakSeq ? speakLocal(text) : undefined));
+      URL.revokeObjectURL(url);
+      resolve(ok);
+    };
+    let settled = false;
+    const done = (ok) => {
+      if (settled) return;
+      settled = true;
+      finish(ok);
+    };
+    const fail = () => done(false);
+    const timer = setTimeout(fail, MAX_WAIT);
+    signal.addEventListener('abort', fail, { once: true });
+    a.onended = () => done(true);
+    a.onerror = fail;
+    a.ontimeupdate = () => { if (a.currentTime >= end) done(true); };
+    a.play().catch(fail);
+  });
+}
+
+// true 表示已读完，false 表示两种播放方式均失败，取消时返回 null。
+export async function speak(text) {
+  if (!text) return false;
+  stopSpeech();
+  current = new AbortController();
+  const { signal } = current;
+  try {
+    const blob = await fetchAudioBlob(text);
+    if (signal.aborted) return null;
+    if (await playCloud(text, blob, signal)) return true;
+    if (!signal.aborted) audioCache.delete(text);
+  } catch { /* 静态预览、离线或不支持音频时改用本地语音 */ }
+  if (signal.aborted) return null;
+  const ok = await speakLocal(text, signal);
+  return signal.aborted ? null : ok;
 }

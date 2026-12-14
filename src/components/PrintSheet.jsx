@@ -1,3 +1,4 @@
+import { teachingFor } from '../data/teaching';
 import { useEffect, useMemo, useState } from 'react';
 import { loadCharData } from '../lib/charData';
 import generated from '../data/generated.json';
@@ -6,7 +7,7 @@ const TRACE = 2; // 描红格数
 const BLANK = 5; // 空格数
 
 /* 一课的田字格字帖：屏幕上是预览，打印时只剩纸面内容（见 styles.css 的 @media print） */
-export default function PrintSheet({ title, chars, onClose }) {
+export default function PrintSheet({ title, chars, volume, onClose }) {
   const [strokes, setStrokes] = useState(null); // 字 -> 笔画路径列表（null 值 = 无数据）
 
   // 整册字帖有几百行，全部取齐后一次性渲染，避免每个字到达都重建整页 SVG
@@ -20,7 +21,7 @@ export default function PrintSheet({ title, chars, onClose }) {
     return () => { alive = false; document.body.classList.remove('printing'); };
   }, [chars]);
 
-  const pinyinOf = useMemo(() => Object.fromEntries(chars.map((ch) => [ch, generated.readings[ch]?.[0] || ''])), [chars]);
+  const pinyinOf = useMemo(() => Object.fromEntries(chars.map((ch) => [ch, teachingFor(ch, volume).py || generated.readings[ch]?.[0] || ''])), [chars, volume]);
   const loaded = strokes != null;
 
   return (

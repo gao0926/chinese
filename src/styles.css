@@ -257,6 +257,7 @@ select.btn{appearance:none;padding-right:14px}
 
 /* 听写 */
 .dictation{
+  width:100%;height:100%;max-width:none;max-height:none;border:none;color:var(--ink);
   position:fixed;inset:0;z-index:300;background:var(--paper);
   display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 16px;overflow:auto;
 }
@@ -264,6 +265,8 @@ select.btn{appearance:none;padding-right:14px}
   width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:12px;
   font-size:20px;
 }
+.dictation-head button{flex-shrink:0;white-space:nowrap}
+.dictation .btn:disabled,.grid-wrap .btn:disabled{opacity:.55;cursor:default}
 .dictation .tian{flex:0 0 auto}
 .dictation-summary{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;margin-top:24px}
 .dictation-summary h3{font-size:28px;color:var(--red-deep)}

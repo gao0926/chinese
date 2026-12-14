@@ -1,4 +1,4 @@
-import { speak } from '../lib/speech';
+import { speak, stopSpeech } from '../lib/speech';
 
 function PinyinGroups({ groups, cap, renderItem, emptyText, onBadge }) {
   return groups.map(({ py, ...rest }) => {
@@ -16,7 +16,7 @@ function PinyinGroups({ groups, cap, renderItem, emptyText, onBadge }) {
   });
 }
 
-export default function InfoCard({ info, onSelect }) {
+export default function InfoCard({ info, onSelect, onNotice }) {
   const {
     char, pinyins, strokeCount, radical, radicalName, struct,
     wordGroups, homophones, similar, sameRadical,
@@ -25,8 +25,13 @@ export default function InfoCard({ info, onSelect }) {
   /* 朗读某个读音：单字 TTS 只会读默认音，用该读音的组词带出正确发音 */
   const speakReading = (py) => {
     const group = wordGroups.find((g) => g.py === py);
-    const word = group && [...group.words].sort((a, b) => a.length - b.length)[0];
-    speak(word || char);
+    const word = group?.words[0];
+    if (word || pinyins.length === 1) {
+      speak(word || char);
+    } else {
+      stopSpeech();
+      onNotice(`暂时没有“${py}”的示范词，无法点读这个音。`);
+    }
   };
 
   const charChip = (extraClass, bg) => (c) => (

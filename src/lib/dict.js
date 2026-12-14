@@ -1,3 +1,5 @@
+import { teachingFor } from '../data/teaching';
+import { fetchWithin } from './fetch';
 import cnchar from 'cnchar';
 import radical from 'cnchar-radical';
 import order from 'cnchar-order';
@@ -23,12 +25,15 @@ export function strokeNamesOf(ch) {
 }
 
 /* 一个字的全部信息（同步；组词与笔画动画数据另行异步加载） */
-export function analyze(ch) {
+export function analyze(ch, volume) {
+  const teaching = teachingFor(ch, volume);
   let pinyins = readings[ch] || [];
   if (!pinyins.length) {
     // 8105 字以外的字：只能给 cnchar 的默认读音
     try { pinyins = [String(cnchar.spell(ch, 'tone', 'low'))].filter((p) => p && p !== ch); } catch { /* 无读音 */ }
   }
+
+  if (teaching.py) pinyins = [teaching.py, ...pinyins.filter((p) => p !== teaching.py)];
 
   let strokeCount = 0;
   try { strokeCount = cnchar.stroke(ch) || 0; } catch { /* 缺数据时下方显示空状态 */ }
@@ -47,6 +52,7 @@ export function analyze(ch) {
 
   return {
     char: ch,
+    teaching,
     pinyins,
     strokeCount,
     radical: radicalChar,
@@ -86,12 +92,11 @@ export function pinyinLookup(query) {
 const wordsCache = new Map(); // 字 -> Promise<{读音: [词]}>
 export function loadWords(ch) {
   if (!wordsCache.has(ch)) {
-    const p = fetch(`/words/${encodeURIComponent(ch)}.json`)
-      .then((r) => {
-        if (r.ok) return r.json();
-        if (r.status === 404) return {}; // 这个字确实没有组词，缓存住
-        throw new Error(`words http ${r.status}`);
-      })
+    const p = fetchWithin(`/words/${encodeURIComponent(ch)}.json`, (r) => {
+      if (r.ok) return r.json();
+      if (r.status === 404) return {};
+      throw new Error(`words http ${r.status}`);
+    }, 3000)
       // 网络抖动不能永久缓存成「无组词」：清掉缓存，下次再试
       .catch(() => { wordsCache.delete(ch); return {}; });
     wordsCache.set(ch, p);
@@ -101,10 +106,21 @@ export function loadWords(ch) {
 
 /* 把异步拿到的组词并进 analyze() 的结果 */
 export function withWords(info, grouped) {
-  const wordGroups = info.pinyins.map((py) => ({ py, words: grouped[py] || [] }));
-  const defaultWords = wordGroups[0]?.words || [];
-  // 听写用的例词：默认读音里最短的双字词，读出来就是这个字的常用音；必须真的含这个字
-  const firstWord = [...defaultWords].sort((a, b) => a.length - b.length)
-    .find((w) => w.length >= 2 && w.includes(info.char)) || null;
+  const wordGroups = info.pinyins.map((py, i) => {
+    const words = new Set(grouped[py] || []);
+    const example = info.teaching.word;
+    if (example) words.delete(example);
+    return { py, words: i === 0 && example ? [example, ...words] : [...words] };
+  });
+  const firstWord = wordGroups[0]?.words.find((w) => w.length >= 2 && w.includes(info.char));
   return { ...info, wordGroups, firstWord };
+}
+
+// 多音字只读完整例词，用位置指明目标字，避免孤立单字被合成器读成另一个音。
+export async function dictationPrompt(ch, volume) {
+  const { word } = teachingFor(ch, volume);
+  const example = word || withWords(analyze(ch, volume), await loadWords(ch)).firstWord;
+  if (!example) return `请写：${ch}`;
+  const position = [...example].indexOf(ch) + 1;
+  return `${example}。请写第${position}个字。${example}。`;
 }

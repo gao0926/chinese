@@ -1,13 +1,14 @@
 {
   "name": "bihua-leyuan",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/build-data.mjs && node scripts/copy-hanzi-data.mjs",
     "dev": "vite",
     "prebuild": "node scripts/build-data.mjs && node scripts/copy-hanzi-data.mjs",
-    "build": "vite build",
+    "check:data": "node scripts/validate-teaching.mjs",
+    "build": "npm run check:data && vite build",
     "preview": "vite preview",
     "build-data": "node scripts/build-data.mjs"
   },

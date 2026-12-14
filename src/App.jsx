@@ -7,7 +7,7 @@ import RadicalPark from './components/RadicalPark';
 import Dictation from './components/Dictation';
 import PrintSheet from './components/PrintSheet';
 import { analyze, isHanzi, loadWords, withWords } from './lib/dict';
-import { unlockSpeech } from './lib/speech';
+import { stopSpeech, unlockSpeech } from './lib/speech';
 import { VIEWS } from './views';
 
 const VIEW_KEY = 'view-pick';
@@ -22,6 +22,7 @@ function loadView() {
 
 export default function App() {
   const [char, setChar] = useState('好');
+  const [volume, setVolume] = useState(null);
   const [view, _setView] = useState(loadView);
   const [toast, setToast] = useState('');
   const [dictation, setDictation] = useState(null); // { title, chars }
@@ -29,6 +30,7 @@ export default function App() {
   const toastTimer = useRef(null);
 
   const setView = useCallback((v) => {
+    stopSpeech();
     _setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* 忽略 */ }
     window.scrollTo({ top: 0 });
@@ -52,16 +54,17 @@ export default function App() {
   }, []);
 
   /* 从任何视图点字都切到「查字」开始练；课本/偏旁视图保持挂载，切回时状态还在 */
-  const loadChar = useCallback((ch) => {
+  const loadChar = useCallback((ch, book = null) => {
     if (!isHanzi(ch)) {
       showToast('请输入一个汉字哦～');
       return;
     }
+    setVolume(book);
     setChar(ch);
     setView('cha');
   }, [showToast, setView]);
 
-  const base = useMemo(() => analyze(char), [char]);
+  const base = useMemo(() => analyze(char, volume), [char, volume]);
   const [words, setWords] = useState({ ch: char, map: {} });
   useEffect(() => {
     let alive = true;
@@ -76,28 +79,32 @@ export default function App() {
       <Header char={char} onSearch={loadChar} view={view} onView={setView} />
       <main>
         <section className={'detail' + (view === 'cha' ? '' : ' view-off')}>
-          <WriterCard char={char} firstWord={info.firstWord} onNotFound={showToast} />
-          <InfoCard info={info} onSelect={loadChar} />
+          <WriterCard
+            char={char}
+            active={view === 'cha' && !dictation}
+            onNotFound={showToast}
+            onDictate={() => setDictation({ title: '单字听写', chars: [char], volume, single: true })}
+          />
+          <InfoCard info={info} onSelect={loadChar} onNotice={showToast} />
         </section>
         <div className={view === 'ke' ? '' : 'view-off'}>
           <Browse
             current={char}
             onSelect={loadChar}
-            onDictate={(title, chars) => setDictation({ title, chars })}
-            onPrint={(title, chars) => setPrinting({ title, chars })}
+            onDictate={(title, chars, volume) => setDictation({ title, chars, volume })}
+            onPrint={(title, chars, volume) => setPrinting({ title, chars, volume })}
           />
         </div>
         <div className={view === 'pian' ? '' : 'view-off'}>
-          <RadicalPark onSelect={loadChar} />
+          <RadicalPark active={view === 'pian'} onSelect={loadChar} />
         </div>
       </main>
-      {printing && <PrintSheet title={printing.title} chars={printing.chars} onClose={() => setPrinting(null)} />}
+      {printing && <PrintSheet {...printing} onClose={() => setPrinting(null)} />}
       {dictation && (
         <Dictation
-          title={dictation.title}
-          chars={dictation.chars}
+          {...dictation}
           onClose={() => setDictation(null)}
-          onPick={(ch) => { setDictation(null); loadChar(ch); }}
+          onPick={(ch) => { setDictation(null); loadChar(ch, dictation.volume); }}
         />
       )}
       <footer>
