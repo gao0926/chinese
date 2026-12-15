@@ -4,7 +4,7 @@ export function lessonTask(volume, lesson) {
   const items = lessons.flatMap((l) => l.write.map((ch) => ({
     ch, volume: volume.key, lesson: l.label,
   })));
-  return { title: volume.name + ' · ' + (lesson?.label ?? '全册'), items };
+  return { segmented: !lesson, title: volume.name + ' · ' + (lesson?.label ?? '全册'), items };
 }
 
 export const categories = {

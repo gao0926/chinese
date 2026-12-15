@@ -467,3 +467,37 @@ body.printing{overflow:hidden}
   #toast{bottom:92px;width:max-content;max-width:94vw}
   .radical-demos{gap:6px}
 }
+/* 学习册 */
+.notebook{display:grid;gap:20px;max-width:960px;margin:auto}
+.notebook h2{font-size:30px}
+.notebook h3,.confirm h3{font-family:'ZCOOL KuaiLe','Noto Sans SC',sans-serif;font-size:24px}
+.notebook small,.notebook p,.book-heading span{color:var(--ink-soft);line-height:1.6}
+.book-heading,.resume-row,.book-privacy,.empty-book{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.notebook article,.confirm[open]{display:grid;gap:14px;min-width:0}
+.resume{background:var(--tint-sky)}
+.resume-row{border-top:1px solid #abbfcf;padding-top:12px}
+.book-actions{display:flex;flex-wrap:wrap;gap:10px}
+.review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px}
+.review-item{display:grid;align-content:start;justify-items:center;gap:5px;padding:12px 6px;background:#FFFAF2;border:2px solid var(--ink);border-radius:14px}
+.review-item:hover{background:var(--tint-sun)}
+.review-item strong{font:40px KaiTi,serif}
+.review-item span{font-size:14px;font-weight:bold;color:var(--red-deep)}
+.review-item small{font-size:12px}
+.empty-book{padding:16px;border-radius:14px;background:var(--tint-leaf)}
+.book-privacy{font-size:15px}
+.confirm{margin:auto;color:var(--ink);width:min(90vw,420px)}
+.confirm::backdrop{background:#33281977}
+@media (min-width:1121px) and (max-width:1260px){
+  .desk-tab{padding:9px}
+  header{padding:16px}
+}
+@media(max-width:760px){
+  .book-heading h2{font-size:26px}
+  .book-heading span{font-size:14px}
+  .notebook{gap:14px}
+  .notebook p{font-size:14px}
+  .lesson-actions .btn{font-size:14px;padding:8px}
+  .lesson-actions>div{width:100%}
+  .notebook .tabs{gap:6px}
+  .notebook .tab{font-size:13px;padding:8px 10px}
+}

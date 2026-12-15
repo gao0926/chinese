@@ -164,14 +164,21 @@ export default function Dictation({ task, onClose, onPick, onPrint, onStart, onR
   const modal = useRef(null);
   const [index, setIndex] = useState(task.results?.length ?? 0);
   const [results, setResults] = useState(task.results || []);
+  const answers = useRef(results);
+  const [breakAt, setBreakAt] = useState(null);
   const item = items[index];
   const done = !item;
   const record = useCallback((result) => {
     const answer = { ...item, ...result };
-    setResults((list) => [...list, answer]);
-    onRecord?.(task, answer, index);
-  }, [task, item, index, onRecord]);
-  const next = useCallback(() => setIndex((i) => i + 1), []);
+    answers.current = [...answers.current, answer];
+    setResults(answers.current);
+    onRecord(task, answers.current);
+  }, [task, item, onRecord]);
+  const next = useCallback(() => {
+    const upcoming = items[index + 1];
+    if (task.segmented && upcoming && upcoming.lesson !== item.lesson) setBreakAt(item.lesson);
+    setIndex(index + 1);
+  }, [task, items, index, item]);
 
   useLayoutEffect(() => {
     const dialog = modal.current;
@@ -196,10 +203,17 @@ export default function Dictation({ task, onClose, onPick, onPrint, onStart, onR
     <dialog ref={modal} aria-label={title} className="dictation" onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="dictation-head">
         <span className="kuaile">🎧 {title}{!done && !single && ` · 第 ${index + 1} / ${items.length} 个`}</span>
-        <button className="btn" onClick={onClose}>✕ {done ? '关闭' : '退出'}</button>
+        <button className="btn" onClick={onClose}>✕ {done ? '关闭' : results.length ? '保存退出' : '退出'}</button>
       </div>
       {done ? (
         <Summary {...{task, results, onStart, onPrint, onPick, onClose}} />
+      ) : breakAt ? (
+        <div className="card dictation-summary">
+          <h3>{breakAt} 练完啦！</h3>
+          <p>本册已完成 {index} / {items.length} 题。休息一下，下一课是{item.lesson}。</p>
+          <button className="btn green" onClick={() => setBreakAt(null)}>继续下一课</button>
+          <button className="btn" onClick={onClose}>稍后去学习册继续</button>
+        </div>
       ) : (
         <Question key={index} {...item} onResult={record} onNext={next} />
       )}

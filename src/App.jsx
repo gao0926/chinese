@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Notebook from './components/Notebook';
+import { useLearning } from './lib/useLearning';
+import { recordTrace, recordAnswer } from './lib/learning';
 import Header from './components/Header';
 import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
@@ -27,11 +30,15 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [dictation, setDictation] = useState(null);
   const [summary, setSummary] = useState(null);
-  const round = useRef(0);
+  const { book, update, clear, temporary } = useLearning();
+  const record = useCallback((task, results) => {
+    update((previous) => recordAnswer(previous, task, results));
+  }, [update]);
   const [printing, setPrinting] = useState(null);
   const start = (task) => {
     stopSpeech();
-    setDictation({ ...task, id: ++round.current });
+    const id = task.results?.length ? task.id : (globalThis.crypto?.randomUUID?.() ?? Date.now().toString());
+    setDictation({ ...task, id });
   };
   const toastTimer = useRef(null);
 
@@ -84,6 +91,7 @@ export default function App() {
     <>
       <Header char={char} onSearch={loadChar} view={view} onView={setView} />
       <main>
+        {temporary && <p className="load-error" role="alert">本机存储不可用或记录异常，学习进度仅在本页有效。</p>}
         {summary && <button className="btn summary-back" onClick={() => {
           start(summary);
           setSummary(null);
@@ -95,6 +103,7 @@ export default function App() {
             example={info.firstWord}
             active={view === 'cha' && !dictation}
             onNotFound={showToast}
+            onTraceDone={() => update((previous) => recordTrace(previous))}
             onDictate={() => start({ title: '单字听写', items: [{ ch: char, volume }], single: true })}
           />
           <InfoCard info={info} onSelect={loadChar} onNotice={showToast} />
@@ -110,12 +119,20 @@ export default function App() {
         <div className={view === 'pian' ? '' : 'view-off'}>
           <RadicalPark active={view === 'pian'} onSelect={loadChar} />
         </div>
+        {view === 'book' && <Notebook book={book} onStart={start} onPrint={setPrinting}
+          onBrowse={() => setView('ke')} onSelect={loadChar} temporary={temporary}
+          onClear={() => {
+            if (!clear()) { showToast('无法清空，请检查浏览器存储权限'); return; }
+            setSummary(null);
+            showToast('本机学习记录已清空');
+          }} />}
       </main>
       {printing && <PrintSheet {...printing} onClose={() => setPrinting(null)} />}
       {dictation && (
         <Dictation
           key={dictation.id}
           task={dictation}
+          onRecord={record}
           onStart={start}
           onPrint={setPrinting}
           onClose={() => setDictation(null)}
@@ -133,7 +150,7 @@ export default function App() {
       </footer>
       <nav className="tabbar-bottom">
         {VIEWS.map(([k, ico, label]) => (
-          <button key={k} className={'tab-btn' + (view === k ? ' on' : '')} onClick={() => setView(k)}>
+          <button key={k} aria-current={view === k ? 'page' : undefined} className={'tab-btn' + (view === k ? ' on' : '')} onClick={() => setView(k)}>
             <span className="ico">{ico}</span>
             <span className="txt">{label}</span>
           </button>

@@ -11,7 +11,7 @@ const SPEEDS = {
   fast: { anim: 2.5, delay: 120 },
 };
 
-export default function WriterCard({ char, active, onNotFound, onDictate, reading, example }) {
+export default function WriterCard({ char, active, onNotFound, onDictate, reading, example, onTraceDone }) {
   const cardRef = useRef(null);
   const tianRef = useRef(null);
   const targetRef = useRef(null);
@@ -197,6 +197,7 @@ export default function WriterCard({ char, active, onNotFound, onDictate, readin
       onComplete: () => {
         if (token !== playTokenRef.current) return;
         setCelebrating(true);
+        onTraceDone();
         speak('太棒了');
         exitTimer.current = setTimeout(() => {
           if (token === playTokenRef.current) exitMode();

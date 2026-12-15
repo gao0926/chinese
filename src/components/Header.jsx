@@ -125,7 +125,7 @@ export default function Header({ char, onSearch, view, onView }) {
       </div>
       <nav className="desk-tabs">
         {VIEWS.map(([k, ico, label]) => (
-          <button key={k} className={'desk-tab' + (view === k ? ' on' : '')} onClick={() => onView(k)}>
+          <button key={k} aria-current={view === k ? 'page' : undefined} className={'desk-tab' + (view === k ? ' on' : '')} onClick={() => onView(k)}>
             {ico} {label}
           </button>
         ))}
