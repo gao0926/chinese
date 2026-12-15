@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FEELINGS } from '../lib/review';
 import { createWriter } from '../lib/writer';
 import { categories, outcome, questionOf, summarize, toReview } from '../lib/practice';
 import { GRID_LINES, WRITER_STYLE } from './TianGrid';
@@ -72,7 +73,7 @@ function Question({ ch, volume, onResult, onNext }) {
       width: inner, height: inner, padding: Math.round(inner * 0.106),
       showCharacter: false, showOutline: false, showHintAfterMisses: 3,
       charDataLoader: loadCharData,
-      onLoadCharDataError: () => { if (alive) setMissing(true); },
+      onLoadCharDataError: () => { if (alive) { setMissing(true); setLarge(false); } },
     });
     writerRef.current = writer;
     writer.quiz({
@@ -106,7 +107,7 @@ function Question({ ch, volume, onResult, onNext }) {
       <div className={'tian quizzing' + (large ? ' fullscreen' : '')} style={{ width: size, height: size }}>
         {GRID_LINES}
         <div ref={targetRef} className="writer-target" />
-        {!flash && <button className="tian-fab" onClick={() => setLarge(!large)}>{large ? '退出放大' : '放大写'}</button>}
+        {!flash && (!missing || large) && <button className="tian-fab" onClick={() => setLarge(!large)}>{large ? '退出放大' : '放大写'}</button>}
         {flash && <div role="status" className="celebrate"><span>{flash}</span></div>}
       </div>
       {missing && <p role="alert">笔画加载失败，重试或略过本题，不计入错字。</p>}
@@ -126,7 +127,7 @@ function Question({ ch, volume, onResult, onNext }) {
   );
 }
 
-function Summary({ task, results, onStart, onPrint, onPick, onClose }) {
+function Summary({ task, results, onStart, onPrint, onPick, onClose, feedback, onFeedback }) {
   const counts = summarize(results);
   const review = results.filter(toReview).map(questionOf);
   const retry = results.filter((r) => r.unavailable).map(questionOf);
@@ -155,11 +156,23 @@ function Summary({ task, results, onStart, onPrint, onPick, onClose }) {
         <button className="btn sky" onClick={() => onStart(original)}>🔁 再听写一遍</button>
         <button className="btn" onClick={onClose}>返回</button>
       </div>
+      {counts.unavailable < results.length && <div className="feedback">
+        <strong>这次写起来怎么样？</strong>
+        <div className="tabs">
+          {Object.entries(FEELINGS).map(([key, label]) => {
+            const selected = feedback?.task === task.id && feedback.value === key;
+            return <button key={key} aria-pressed={selected} className={'tab' + (selected ? ' active' : '')}
+              onClick={() => onFeedback(key)}>{label}</button>;
+          })}
+        </div>
+        <small role="status">{feedback?.task === task.id ? '已选“' + FEELINGS[feedback.value] + '”。' : ''}
+          学习册会在自动搭配时参考你的感受。</small>
+      </div>}
     </div>
   );
 }
 
-export default function Dictation({ task, onClose, onPick, onPrint, onStart, onRecord }) {
+export default function Dictation({ task, onClose, onPick, onPrint, onStart, onRecord, feedback, onFeedback, temporary }) {
   const { title, items, single } = task;
   const modal = useRef(null);
   const [index, setIndex] = useState(task.results?.length ?? 0);
@@ -203,10 +216,11 @@ export default function Dictation({ task, onClose, onPick, onPrint, onStart, onR
     <dialog ref={modal} aria-label={title} className="dictation" onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="dictation-head">
         <span className="kuaile">🎧 {title}{!done && !single && ` · 第 ${index + 1} / ${items.length} 个`}</span>
-        <button className="btn" onClick={onClose}>✕ {done ? '关闭' : results.length ? '保存退出' : '退出'}</button>
+        <button className="btn" onClick={onClose}>✕ {done ? '关闭' : results.length && !temporary ? '保存退出' : '退出'}</button>
       </div>
+      {temporary && <small role="status">仅本页保留进度，请勿刷新。</small>}
       {done ? (
-        <Summary {...{task, results, onStart, onPrint, onPick, onClose}} />
+        <Summary {...{ task, results, onStart, onPrint, onPick, onClose, feedback, onFeedback }} />
       ) : breakAt ? (
         <div className="card dictation-summary">
           <h3>{breakAt} 练完啦！</h3>

@@ -5,13 +5,23 @@ import { RADICALS, teachingStrokes } from '../src/data/radicals.js';
 
 const json = (path) => JSON.parse(readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
 const volumes = json('src/data/gradeLists.json');
-const { readings } = json('src/data/generated.json');
+const { readings, pinyinIndex } = json('src/data/generated.json');
+for (const [py, chars] of Object.entries(pinyinIndex)) {
+  if (!/^\p{Script=Latin}+$/u.test(py) || !chars.every((ch) => readings[ch]?.includes(py))) {
+    throw new Error('拼音索引与字典不一致 ' + py);
+  }
+}
 // 源字典缺少下列例词对应的读音。单独列出，避免配置拼写错误悄悄混入。
 const supplements = { 混: 'hùn', 咧: 'liě' };
 let written = 0;
 let poly = 0;
 let demos = 0;
 for (const volume of volumes) {
+  const labels = volume.lessons.map((lesson) => lesson.label);
+  const read = volume.lessons.flatMap((lesson) => lesson.read);
+  if (new Set(labels).size !== labels.length || read.join('') !== volume.read.join('')) {
+    throw new Error(volume.name + ' 课次重复或识字表顺序不符');
+  }
   const chars = volume.lessons.flatMap((lesson) => lesson.write);
   if (chars.join('') !== volume.write.join('') || new Set(chars).size !== chars.length) {
     throw new Error(volume.name + ' 写字表与课次不一致或有重复字，请核对按册选音规则');

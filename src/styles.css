@@ -513,3 +513,16 @@ body.printing{overflow:hidden}
 .chart-caption{display:flex;justify-content:space-between;font-size:14px}
 .report-tip{padding:14px;background:var(--tint-leaf);border-radius:14px}
 .day-row{padding:6px;border-top:1px dashed #C7B7A7}
+.preferences{display:grid;justify-items:start;gap:10px}
+.setting-panel{width:100%;background:#fffdf8;border-radius:14px;padding:14px;display:grid;gap:14px;border:2px solid #D3B984}
+.setting-panel fieldset{min-width:0;border:none}
+.setting-panel legend{margin-bottom:8px;font-weight:bold}
+.setting-panel p,.feedback small{font-size:14px;color:var(--ink-soft)}
+.text-action{border:none;background:none;text-decoration:underline;text-underline-offset:4px;justify-self:start}
+.feedback{display:grid;gap:10px;margin-top:4px;padding-top:14px;border-top:1px dashed #AE9786}
+.feedback .tab.active{background:var(--leaf)}
+.daily [aria-live] p{font-size:14px;margin-top:4px}
+@media(max-width:480px){
+  .setting-panel{padding:10px}
+  .setting-panel .tab,.feedback .tab{padding:8px;font-size:13px}
+}

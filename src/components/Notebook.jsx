@@ -3,6 +3,7 @@ import Report from './Report';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import volumes from '../data/gradeLists.json';
 import { teachingFor } from '../data/teaching';
+import generated from '../data/generated.json';
 import { categories, questionOf } from '../lib/practice';
 import { dayKey, itemKey } from '../lib/learning';
 
@@ -17,7 +18,7 @@ function ClearBook({ onClose, onClear }) {
     <dialog className="card confirm" ref={modal} aria-labelledby="clear-title"
       onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <h3 id="clear-title">清空本机学习记录？</h3>
-      <p>将删除本浏览器的进度、错字本和统计。清空后无法恢复，课本选课不受影响。</p>
+      <p>将删除本浏览器的进度、错字本、统计和练习偏好。清空后无法恢复，课本选课不受影响。</p>
       <div className="controls">
         <button className="btn" onClick={onClose}>取消</button>
         <button className="btn red" onClick={onClear}>确认清空</button>
@@ -26,7 +27,7 @@ function ClearBook({ onClose, onClear }) {
   );
 }
 
-export default function Notebook({ book, scope, onStart, onPrint, onSelect, onBrowse, onClear, temporary }) {
+export default function Notebook({ book, scope, update, onStart, onPrint, onSelect, onBrowse, onClear, temporary }) {
   const [confirm, setConfirm] = useState(false);
   const [filter, setFilter] = useState('all');
   const all = Object.values(book.entries).reverse();
@@ -57,7 +58,7 @@ export default function Notebook({ book, scope, onStart, onPrint, onSelect, onBr
         <button className={'tab' + (report ? ' active' : '')} aria-pressed={report} onClick={() => setReport(true)}>家长报告</button>
       </div>
       {report ? <Report book={book} day={day} /> : <>
-      <DailyPlan {...{ book, scope, day, onStart, onBrowse, onPrint }} />
+      <DailyPlan {...{ book, scope, day, onStart, onBrowse, onPrint, update }} />
       {!!drafts.length && <article className="card resume">
         <h3>接着上次写</h3>
         {drafts.map((draft) => (
@@ -89,7 +90,7 @@ export default function Notebook({ book, scope, onStart, onPrint, onSelect, onBr
             {entries.map((e) => (
               <button className="review-item" key={itemKey(e)} onClick={() => onSelect(e.ch, e.volume)}>
                 <strong>{e.ch}</strong>
-                <span>{teachingFor(e.ch, e.volume).py} {categories[e.status]}</span>
+                <span>{teachingFor(e.ch, e.volume).py || generated.readings[e.ch]?.[0]} {categories[e.status]}</span>
                 <small>{volumes.find((v) => v.key === e.volume)?.name || '单字练习'} {e.lesson}</small>
               </button>
             ))}

@@ -1,6 +1,6 @@
 // 对照已锁定的词库快照与 npm lockfile 中的笔画包，按内容修复缺失或损坏的文件。
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -27,6 +27,13 @@ function sync(dir, files, getBytes) {
     if (existsSync(path) && readFileSync(path).equals(bytes)) continue;
     writeFileSync(path, bytes);
     replaced++;
+  }
+  // 仅清理两个自动生成目录中已退出清单的单字 JSON，保留其他文件。
+  const expected = new Set(files);
+  for (const file of readdirSync(out, { withFileTypes: true })) {
+    if (file.isFile() && /^\p{Unified_Ideograph}\.json$/u.test(file.name) && !expected.has(file.name)) {
+      unlinkSync(join(out, file.name));
+    }
   }
   console.log(dir, files.length, '个资源，更新', replaced, '个');
 }

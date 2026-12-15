@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Notebook from './components/Notebook';
 import { useLearning } from './lib/useLearning';
-import { recordTrace, recordAnswer } from './lib/learning';
+import { dayKey, recordTrace, recordAnswer } from './lib/learning';
 import Header from './components/Header';
 import WriterCard from './components/WriterCard';
 import InfoCard from './components/InfoCard';
@@ -45,6 +45,7 @@ export default function App() {
 
   const setView = useCallback((v) => {
     stopSpeech();
+    setToast('');
     _setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* 忽略 */ }
     window.scrollTo({ top: 0 });
@@ -82,9 +83,10 @@ export default function App() {
   const [words, setWords] = useState({ ch: char, map: {} });
   useEffect(() => {
     let alive = true;
+    if (view !== 'cha') return;
     loadWords(char).then((map) => alive && setWords({ ch: char, map }));
     return () => { alive = false; };
-  }, [char]);
+  }, [char, view]);
   // 组词是异步到的，只有属于当前字的那份才能用（否则换字后的第一帧会拿上一个字的词）
   const info = useMemo(() => withWords(base, words.ch === char ? words.map : {}), [base, words, char]);
 
@@ -121,7 +123,7 @@ export default function App() {
         <div className={view === 'pian' ? '' : 'view-off'}>
           <RadicalPark active={view === 'pian'} onSelect={loadChar} />
         </div>
-        {view === 'book' && scope && <Notebook book={book} scope={scope} onStart={start} onPrint={setPrinting}
+        {view === 'book' && scope && <Notebook book={book} scope={scope} update={update} onStart={start} onPrint={setPrinting}
           onBrowse={() => setView('ke')} onSelect={loadChar} temporary={temporary}
           onClear={() => {
             if (!clear()) { showToast('无法清空，请检查浏览器存储权限'); return; }
@@ -135,6 +137,11 @@ export default function App() {
           key={dictation.id}
           task={dictation}
           onRecord={record}
+          temporary={temporary}
+          feedback={book.feedback}
+          onFeedback={(value) => update((previous) => ({
+            ...previous, feedback: { task: dictation.id, value, day: dayKey() },
+          }))}
           onStart={start}
           onPrint={setPrinting}
           onClose={() => setDictation(null)}
