@@ -130,7 +130,7 @@ function Summary({ task, results, onStart, onPrint, onPick, onClose }) {
   const counts = summarize(results);
   const review = results.filter(toReview).map(questionOf);
   const retry = results.filter((r) => r.unavailable).map(questionOf);
-  const original = { ...task, results: [] };
+  const original = { title: task.title, items: task.items, segmented: task.segmented, single: task.single };
   return (
     <div className="card dictation-summary">
       <h3 className="kuaile">听写完成！</h3>

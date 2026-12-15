@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import DailyPlan from './DailyPlan';
+import Report from './Report';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import volumes from '../data/gradeLists.json';
 import { teachingFor } from '../data/teaching';
 import { categories, questionOf } from '../lib/practice';
@@ -24,23 +26,41 @@ function ClearBook({ onClose, onClear }) {
   );
 }
 
-export default function Notebook({ book, onStart, onPrint, onSelect, onBrowse, onClear, temporary }) {
+export default function Notebook({ book, scope, onStart, onPrint, onSelect, onBrowse, onClear, temporary }) {
   const [confirm, setConfirm] = useState(false);
   const [filter, setFilter] = useState('all');
   const all = Object.values(book.entries).reverse();
   const needs = all.filter((e) => e.needsWork || e.status === 'skipped');
   const entries = needs.filter((e) => filter === 'all' || (filter === 'errors' ? e.needsWork : !e.needsWork));
   const practice = { title: filter === 'errors' ? '错字本' : '我的待练字', items: entries.map(questionOf) };
-  const today = book.days[dayKey()];
+  const [day, setDay] = useState(dayKey);
+  useEffect(() => {
+    const checkDay = () => setDay(dayKey());
+    const timer = setInterval(checkDay, 30000);
+    document.addEventListener('visibilitychange', checkDay);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkDay);
+    };
+  }, []);
+  const today = book.days[day];
+  const drafts = book.drafts.filter((d) => d.planDay !== day);
+  const [report, setReport] = useState(false);
   return (
     <section className="notebook">
       <div className="book-heading">
         <h2 className="kuaile">我的学习册</h2>
         <span>今天听写了 {today?.written.length || 0} 个字 · 跟写 {today?.trace || 0} 次</span>
       </div>
-      {!!book.drafts.length && <article className="card resume">
+      <div className="tabs">
+        <button className={'tab' + (!report ? ' active' : '')} aria-pressed={!report} onClick={() => setReport(false)}>我的练习</button>
+        <button className={'tab' + (report ? ' active' : '')} aria-pressed={report} onClick={() => setReport(true)}>家长报告</button>
+      </div>
+      {report ? <Report book={book} day={day} /> : <>
+      <DailyPlan {...{ book, scope, day, onStart, onBrowse, onPrint }} />
+      {!!drafts.length && <article className="card resume">
         <h3>接着上次写</h3>
-        {book.drafts.map((draft) => (
+        {drafts.map((draft) => (
           <div className="resume-row" key={draft.id}>
             <div><b>{draft.title}</b><p>已完成 {draft.results.length} / {draft.items.length} 题</p></div>
             <button className="btn sky" onClick={() => onStart(draft)}>继续听写</button>
@@ -79,6 +99,7 @@ export default function Notebook({ book, onStart, onPrint, onSelect, onBrowse, o
           <button className="chip" onClick={onBrowse}>去选课 →</button>
         </div>}
       </article>
+      </>}
       <div className="book-privacy">
         <small>{temporary ? '当前仅能临时记录，请勿刷新。' : '进度只保存在本浏览器，清除网站数据会丢失记录。'}</small>
         <button className="tab" onClick={() => setConfirm(true)}>清空学习记录</button>

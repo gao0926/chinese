@@ -1,5 +1,5 @@
 import { teachingFor } from '../data/teaching.js';
-import { outcome, questionOf, summarize } from './practice.js';
+import { categories, outcome, questionOf, summarize } from './practice.js';
 
 export const STORE = 'coco-learning-v1';
 export const emptyBook = () => ({ version: 1, entries: {}, days: {}, drafts: [], last: null });
@@ -23,8 +23,14 @@ export function decodeBook(raw) {
     Array.isArray(task.items) && task.items.length && task.items.every(valid) &&
     Array.isArray(task.results) && task.results.length <= task.items.length &&
     task.results.every((r, i) => valid(r) && itemKey(r) === itemKey(task.items[i]));
-  if (data?.version !== 1 || !data.entries || !Object.values(data.entries).every(valid)
-      || !data.days || !Object.values(data.days).every((d) => Array.isArray(d?.written))
+  const validDate = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s));
+  const count = (n) => Number.isSafeInteger(n) && n >= 0;
+  const validEntry = (e) => valid(e) && validDate(e.day) && Object.hasOwn(categories, e.status)
+    && count(e.streak) && count(e.errors) && count(e.attempts);
+  const validDay = ([key, d]) => validDate(key) && Array.isArray(d?.written)
+    && [...Object.keys(categories), 'trace'].every((k) => count(d[k]));
+  if (data?.version !== 1 || !data.entries || !Object.values(data.entries).every(validEntry)
+      || !data.days || !Object.entries(data.days).every(validDay)
       || !Array.isArray(data.drafts) || !data.drafts.every(validTask)
       || (data.last && !validTask(data.last))) throw new Error('无法读取学习记录');
   return data;

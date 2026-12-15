@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import volumes from '../data/gradeLists.json';
 import { lessonTask } from '../lib/practice';
 
@@ -34,7 +34,7 @@ function Choices({ options, value, choose, group = false }) {
   );
 }
 
-export default function Browse({ current, onSelect, onDictate, onPrint }) {
+export default function Browse({ current, onSelect, onDictate, onPrint, onScope }) {
   const [pick, setPick] = useState(loadPick);
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pick)); } catch { /* 仍可在本页切换 */ }
@@ -45,7 +45,8 @@ export default function Browse({ current, onSelect, onDictate, onPrint }) {
   const index = vol.lessons.findIndex((l) => l.label === pick.lesson);
   const lesson = vol.lessons[index];
   const chars = (lesson || vol)[table];
-  const task = lessonTask(vol, lesson);
+  const task = useMemo(() => lessonTask(vol, lesson), [vol, lesson]);
+  useEffect(() => { onScope(task); }, [onScope, task]);
   const chooseVolume = (grade, term) => {
     const next = findVol(grade, term);
     if (next !== vol) setPick(firstPick(next, table));

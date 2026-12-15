@@ -29,6 +29,7 @@ export default function App() {
   const [view, _setView] = useState(loadView);
   const [toast, setToast] = useState('');
   const [dictation, setDictation] = useState(null);
+  const [scope, setScope] = useState(null);
   const [summary, setSummary] = useState(null);
   const { book, update, clear, temporary } = useLearning();
   const record = useCallback((task, results) => {
@@ -111,6 +112,7 @@ export default function App() {
         <div className={view === 'ke' ? '' : 'view-off'}>
           <Browse
             current={char}
+            onScope={setScope}
             onSelect={loadChar}
             onDictate={start}
             onPrint={setPrinting}
@@ -119,7 +121,7 @@ export default function App() {
         <div className={view === 'pian' ? '' : 'view-off'}>
           <RadicalPark active={view === 'pian'} onSelect={loadChar} />
         </div>
-        {view === 'book' && <Notebook book={book} onStart={start} onPrint={setPrinting}
+        {view === 'book' && scope && <Notebook book={book} scope={scope} onStart={start} onPrint={setPrinting}
           onBrowse={() => setView('ke')} onSelect={loadChar} temporary={temporary}
           onClear={() => {
             if (!clear()) { showToast('无法清空，请检查浏览器存储权限'); return; }
