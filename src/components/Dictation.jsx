@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import HanziWriter from 'hanzi-writer';
+import { createWriter } from '../lib/writer';
+import { categories, outcome, questionOf, summarize, toReview } from '../lib/practice';
 import { GRID_LINES, WRITER_STYLE } from './TianGrid';
 import { loadCharData } from '../lib/charData';
 import { dictationPrompt } from '../lib/dict';
@@ -12,6 +13,9 @@ function Question({ ch, volume, onResult, onNext }) {
   const targetRef = useRef(null);
   const writerRef = useRef(null);
   const settled = useRef(false);
+  const hinted = useRef(false);
+  const stroke = useRef(0);
+  const [usedHint, setUsedHint] = useState(false);
   const nextTimer = useRef(null);
   const promptSeq = useRef(0);
   const [flash, setFlash] = useState('');
@@ -45,7 +49,7 @@ function Question({ ch, volume, onResult, onNext }) {
     settled.current = true;
     promptSeq.current++;
     stopSpeech();
-    onResult({ ch, mistakes, skipped, unavailable });
+    onResult({ mistakes, skipped, unavailable, hinted: hinted.current });
     if (skipped || unavailable) {
       onNext();
       return;
@@ -63,7 +67,7 @@ function Question({ ch, volume, onResult, onNext }) {
     const inner = target.clientWidth;
     let alive = true;
     target.replaceChildren();
-    const writer = HanziWriter.create(target, ch, {
+    const writer = createWriter(target, ch, {
       ...WRITER_STYLE,
       width: inner, height: inner, padding: Math.round(inner * 0.106),
       showCharacter: false, showOutline: false, showHintAfterMisses: 3,
@@ -72,6 +76,10 @@ function Question({ ch, volume, onResult, onNext }) {
     });
     writerRef.current = writer;
     writer.quiz({
+      onCorrectStroke: ({ strokeNum }) => { stroke.current = strokeNum + 1; },
+      onMistake: ({ mistakesOnStroke }) => {
+        if (alive && mistakesOnStroke >= 3) { hinted.current = true; setUsedHint(true); }
+      },
       onComplete: ({ totalMistakes }) => { if (alive) finish(totalMistakes, false); },
     });
     const timer = setTimeout(say, 300);
@@ -81,7 +89,7 @@ function Question({ ch, volume, onResult, onNext }) {
       clearTimeout(nextTimer.current);
       promptSeq.current++;
       stopSpeech();
-      writer.cancelQuiz();
+      writer.dispose();
       writerRef.current = null;
     };
   }, [ch, finish, say, retry]);
@@ -89,8 +97,8 @@ function Question({ ch, volume, onResult, onNext }) {
   // 缩放保留已写笔画和错笔数。
   useEffect(() => {
     const inner = size - 8;
-    writerRef.current?.updateDimensions({ width: inner, height: inner, padding: Math.round(inner * 0.106) });
-  }, [size]);
+    if (!missing) writerRef.current?.updateDimensions({ width: inner, height: inner, padding: Math.round(inner * 0.106) });
+  }, [size, missing]);
 
   return (
     <>
@@ -107,18 +115,62 @@ function Question({ ch, volume, onResult, onNext }) {
         {missing
           ? <button className="btn sky" onClick={() => { setMissing(false); setRetry((n) => n + 1); }}>重新加载</button>
           : <button className="btn sky" disabled={!!flash} onClick={say}>🔊 再听一遍</button>}
+        {!missing && <button className="btn" disabled={!!flash} onClick={() => {
+          hinted.current = true;
+          setUsedHint(true);
+          writerRef.current?.highlightStroke(stroke.current);
+        }}>{usedHint ? '再提示一笔' : '提示一笔'}</button>}
         <button className="btn" disabled={!!flash} onClick={() => finish(0, !missing, missing)}>⏭ 跳过</button>
       </div>
     </>
   );
 }
 
-export default function Dictation({ title, chars, volume, single, onClose, onPick }) {
+function Summary({ task, results, onStart, onPrint, onPick, onClose }) {
+  const counts = summarize(results);
+  const review = results.filter(toReview).map(questionOf);
+  const retry = results.filter((r) => r.unavailable).map(questionOf);
+  const original = { ...task, results: [] };
+  return (
+    <div className="card dictation-summary">
+      <h3 className="kuaile">听写完成！</h3>
+      <p>共 {results.length} 个字{counts.right === results.length && '，全对！'}</p>
+      <div className="score-list">
+        {Object.entries(categories).map(([key, name]) =>
+          <span key={key}>{name} <b>{counts[key]}</b></span>)}
+      </div>
+      <div className="chips">
+        {results.map((r, i) => (
+          <button key={i} className={'chip radical-char ' + outcome(r)} onClick={() => onPick(r, results)}>
+            {r.ch}<small>{categories[outcome(r)]}</small>
+          </button>
+        ))}
+      </div>
+      <div className="controls">
+        {!!review.length && <>
+          <button className="btn red" onClick={() => onStart({ title: '待练字', items: review })}>只练这 {review.length} 个</button>
+          <button className="btn" onClick={() => onPrint({ title: '待练字', items: review })}>打印待练字</button>
+        </>}
+        {!!retry.length && <button className="btn" onClick={() => onStart({ title: '重新加载', items: retry })}>重试未加载的 {retry.length} 个</button>}
+        <button className="btn sky" onClick={() => onStart(original)}>🔁 再听写一遍</button>
+        <button className="btn" onClick={onClose}>返回</button>
+      </div>
+    </div>
+  );
+}
+
+export default function Dictation({ task, onClose, onPick, onPrint, onStart, onRecord }) {
+  const { title, items, single } = task;
   const modal = useRef(null);
-  const [index, setIndex] = useState(0);
-  const [results, setResults] = useState([]);
-  const done = index >= chars.length;
-  const record = useCallback((result) => setResults((list) => [...list, result]), []);
+  const [index, setIndex] = useState(task.results?.length ?? 0);
+  const [results, setResults] = useState(task.results || []);
+  const item = items[index];
+  const done = !item;
+  const record = useCallback((result) => {
+    const answer = { ...item, ...result };
+    setResults((list) => [...list, answer]);
+    onRecord?.(task, answer, index);
+  }, [task, item, index, onRecord]);
   const next = useCallback(() => setIndex((i) => i + 1), []);
 
   useLayoutEffect(() => {
@@ -133,49 +185,23 @@ export default function Dictation({ title, chars, volume, single, onClose, onPic
   }, []);
 
   useEffect(() => {
-    const upcoming = chars[index + 1];
+    const upcoming = items[index + 1];
     if (!upcoming) return;
     let alive = true;
-    dictationPrompt(upcoming, volume).then((text) => { if (alive) prefetchSpeech([text]); });
+    dictationPrompt(upcoming.ch, upcoming.volume).then((text) => { if (alive) prefetchSpeech([text]); });
     return () => { alive = false; };
-  }, [index, chars, volume]);
-
-  const right = results.filter((r) => !r.skipped && !r.unavailable && !r.mistakes);
-  const corrected = results.filter((r) => r.mistakes > 0 && r.mistakes <= PASS_MISTAKES);
-  const wrong = results.filter((r) => r.skipped || r.mistakes > PASS_MISTAKES);
-  const missing = results.filter((r) => r.unavailable);
+  }, [index, items]);
 
   return (
     <dialog ref={modal} aria-label={title} className="dictation" onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="dictation-head">
-        <span className="kuaile">🎧 {title}{!done && !single && ` · 第 ${index + 1} / ${chars.length} 个`}</span>
+        <span className="kuaile">🎧 {title}{!done && !single && ` · 第 ${index + 1} / ${items.length} 个`}</span>
         <button className="btn" onClick={onClose}>✕ {done ? '关闭' : '退出'}</button>
       </div>
       {done ? (
-        <div className="card dictation-summary">
-          <h3 className="kuaile">听写完成！</h3>
-          <p>共 {chars.length} 个字，一次写对 <b>{right.length}</b> 个
-            {corrected.length > 0 && `，修正后完成 ${corrected.length} 个`}
-            {missing.length > 0 && `，未加载 ${missing.length} 个`}
-            {wrong.length > 0 && `，还有 ${wrong.length} 个要再练练`}
-            {right.length === chars.length && '，全对！'}
-          </p>
-          {(wrong.length > 0 || missing.length > 0) && (
-            <div className="chips">
-              {[...wrong, ...missing].map((r) => (
-                <button key={r.ch} className="chip radical-char" onClick={() => onPick(r.ch)}>
-                  {r.ch}<small>{r.unavailable ? '未加载' : r.skipped ? '跳过' : `试错 ${r.mistakes} 次`}</small>
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="controls">
-            <button className="btn red" onClick={() => { setResults([]); setIndex(0); }}>🔁 再听写一遍</button>
-            <button className="btn" onClick={onClose}>{single ? '回到查字' : '回到课本'}</button>
-          </div>
-        </div>
+        <Summary {...{task, results, onStart, onPrint, onPick, onClose}} />
       ) : (
-        <Question key={index} ch={chars[index]} volume={volume} onResult={record} onNext={next} />
+        <Question key={index} {...item} onResult={record} onNext={next} />
       )}
     </dialog>
   );

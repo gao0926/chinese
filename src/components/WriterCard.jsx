@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import HanziWriter from 'hanzi-writer';
+import { createWriter as mountWriter } from '../lib/writer';
 import { strokeNamesOf } from '../lib/dict';
 import { loadCharData } from '../lib/charData';
 import { prefetchSpeech, speak, stopSpeech } from '../lib/speech';
@@ -11,7 +11,7 @@ const SPEEDS = {
   fast: { anim: 2.5, delay: 120 },
 };
 
-export default function WriterCard({ char, active, onNotFound, onDictate }) {
+export default function WriterCard({ char, active, onNotFound, onDictate, reading, example }) {
   const cardRef = useRef(null);
   const tianRef = useRef(null);
   const targetRef = useRef(null);
@@ -43,14 +43,14 @@ export default function WriterCard({ char, active, onNotFound, onDictate }) {
     playTokenRef.current++;
     const target = targetRef.current;
     if (!target) return;
-    writerRef.current?.cancelQuiz();
+    writerRef.current?.dispose();
     target.innerHTML = '';
     const size = tianSize();
     tianRef.current.style.width = size + 'px';
     tianRef.current.style.height = size + 'px';
     const inner = size - 8; // 减去红色边框
     const sp = SPEEDS[speedRef.current];
-    const writer = HanziWriter.create(target, ch, {
+    const writer = mountWriter(target, ch, {
       ...WRITER_STYLE,
       width: inner, height: inner, padding: Math.round(inner * 0.106),
       strokeAnimationSpeed: sp.anim, delayBetweenStrokes: sp.delay,
@@ -156,7 +156,7 @@ export default function WriterCard({ char, active, onNotFound, onDictate }) {
       playTokenRef.current++;
       clearTimeout(autoPlay);
       clearTimeout(exitTimer.current);
-      writerRef.current?.cancelQuiz();
+      writerRef.current?.dispose();
       writerRef.current = null;
       stopSpeech();
     };
@@ -175,7 +175,7 @@ export default function WriterCard({ char, active, onNotFound, onDictate }) {
       tm = setTimeout(() => {
         if (fullscreen) { applySize(true); return; }
         if (modeRef.current === 'view' && tianRef.current
-          && tianRef.current.clientWidth !== tianSize()) createWriter(char);
+          && tianRef.current.offsetWidth !== tianSize()) createWriter(char);
       }, 250);
     };
     window.addEventListener('resize', onResize);
@@ -210,6 +210,11 @@ export default function WriterCard({ char, active, onNotFound, onDictate }) {
   return (
     <div className="card grid-wrap" ref={cardRef}>
       {fullscreen && <div className="fs-backdrop" />}
+      <div className="reading-line">
+        <strong>{char}</strong>
+        {reading ? <span>{reading}</span> : <small>暂未收录读音</small>}
+        {example && <button className="chip" onClick={() => speak(example)}>🔊 {example}</button>}
+      </div>
       <div
         className={'tian' + (mode !== 'view' ? ' quizzing' : '') + (fullscreen ? ' fullscreen' : '')}
         ref={tianRef}
@@ -222,19 +227,16 @@ export default function WriterCard({ char, active, onNotFound, onDictate }) {
         {fullscreen && (
           <button className="tian-fab" onClick={() => setFullscreen(false)}>✕ 退出放大</button>
         )}
-        <div className="quiz-banner">
-          {mode === 'trace' && '✏️ 跟写模式：照着笔顺，在格子里写出来！'}
-        </div>
         {celebrating && (
           <div className="celebrate"><span>🎉 太棒了！</span></div>
         )}
       </div>
-      <div className="stroke-label">{label || ' '}</div>
+      <div className="stroke-label">{mode === 'trace' ? '✏️ 沿着轮廓，按笔顺写一写' : label || ' '}</div>
       <div className="controls">
         <button className="btn red" disabled={!strokes.length} onClick={onPlay}>▶ 播放笔顺</button>
         <button className={'btn green' + (mode === 'trace' ? ' toggled' : '')} disabled={!strokes.length} onClick={onTrace}>✏️ 跟写练习</button>
         <button className="btn sky" onClick={onDictate}>🎧 听写挑战</button>
-        <select className="btn" value={speed} onChange={(e) => setSpeed(e.target.value)}>
+        <select aria-label="笔顺速度" className="btn" value={speed} onChange={(e) => setSpeed(e.target.value)}>
           <option value="slow">🐢 慢速</option>
           <option value="normal">🐰 正常</option>
           <option value="fast">🚀 快速</option>

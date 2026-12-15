@@ -13,7 +13,7 @@ cnchar.use(radical, order);
 
 const { radicalIndex, pinyinIndex, readings } = generated;
 
-export const isHanzi = (ch) => !!ch && /[一-鿿]/.test(ch);
+export const isHanzi = (ch) => typeof ch === 'string' && /^\p{Unified_Ideograph}$/u.test(ch);
 
 export function strokeNamesOf(ch) {
   try {
@@ -28,9 +28,9 @@ export function strokeNamesOf(ch) {
 export function analyze(ch, volume) {
   const teaching = teachingFor(ch, volume);
   let pinyins = readings[ch] || [];
-  if (!pinyins.length) {
+  if (!pinyins.length && ch.length === 1) {
     // 8105 字以外的字：只能给 cnchar 的默认读音
-    try { pinyins = [String(cnchar.spell(ch, 'tone', 'low'))].filter((p) => p && p !== ch); } catch { /* 无读音 */ }
+    try { pinyins = [String(cnchar.spell(ch, 'tone', 'low'))].filter((p) => /^\p{Script=Latin}+$/u.test(p)); } catch { /* 无读音 */ }
   }
 
   if (teaching.py) pinyins = [teaching.py, ...pinyins.filter((p) => p !== teaching.py)];
@@ -67,12 +67,12 @@ export function analyze(ch, volume) {
 }
 
 /* ── 拼音查字 ── */
-const TONE_OF = [['āēīōūǖ', 1], ['áéíóúǘ', 2], ['ǎěǐǒǔǚ', 3], ['àèìòùǜ', 4]];
+const TONE_OF = [['āēīōūǖ', 1], ['áéíóúǘń', 2], ['ǎěǐǒǔǚň', 3], ['àèìòùǜǹ', 4]];
 const toneOf = (py) => TONE_OF.find(([marks]) => [...py].some((c) => marks.includes(c)))?.[1] ?? 5;
 // 去调、ü 记作 v：'lǜ' -> 'lv'，'shuāng' -> 'shuang'
 const plainOf = (py) => py.replace(/[üǖǘǚǜ]/g, 'v').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 let plainIndex = null; // 'shuang' -> [{ py: 'shuāng', tone: 1, chars }, ...] 按声调排
-export const isPinyinQuery = (s) => /^[a-zA-Züv]+[1-5]?$/.test(s.trim());
+export const isPinyinQuery = (s) => /^(?:[a-zü]|u:)+[1-5]?$/i.test(s.trim());
 export function pinyinLookup(query) {
   if (!plainIndex) {
     plainIndex = new Map();
@@ -107,7 +107,7 @@ export function loadWords(ch) {
 /* 把异步拿到的组词并进 analyze() 的结果 */
 export function withWords(info, grouped) {
   const wordGroups = info.pinyins.map((py, i) => {
-    const words = new Set(grouped[py] || []);
+    const words = new Set((grouped[py] || []).filter((w) => w.includes(info.char)));
     const example = info.teaching.word;
     if (example) words.delete(example);
     return { py, words: i === 0 && example ? [example, ...words] : [...words] };

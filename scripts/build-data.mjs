@@ -7,10 +7,11 @@
  * （cnchar 自己的多音词注音不准，如「班长」会归到 cháng），CEDICT 没有的词才回退 cnchar
  * CC-CEDICT（CC BY-SA 4.0）首次运行自动下载到 data-src/cedict_ts.u8。
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import cnchar from 'cnchar';
 import poly from 'cnchar-poly';
 import words from 'cnchar-words';
@@ -20,22 +21,7 @@ cnchar.use(poly, words, radical);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/* predev/prebuild 每次都跑到这里：输入没变就跳过全量重建（CEDICT + jieba 解析要好几秒）。FORCE=1 强制重建 */
-{
-  const mtime = (p) => (existsSync(p) ? statSync(p).mtimeMs : 0);
-  const out = mtime(join(root, 'src/data/generated.json'));
-  const inputs = [
-    fileURLToPath(import.meta.url),
-    join(root, 'src/data/common3500.json'),
-    join(root, 'src/data/gsc8105.json'),
-    join(root, 'data-src/cedict_ts.u8'),
-    join(root, 'data-src/jieba-dict.txt'),
-  ].map(mtime);
-  if (!process.env.FORCE && out > 0 && existsSync(join(root, 'public/words/好.json')) && inputs.every((t) => t < out)) {
-    console.log('generated.json 与 public/words 已是最新，跳过重建（FORCE=1 可强制）');
-    process.exit(0);
-  }
-}
+// 仅 npm run build-data 主动更新。普通构建使用仓库中的同一份数据快照。
 const chars = JSON.parse(readFileSync(join(root, 'src/data/common3500.json'), 'utf8'));
 // 同音字用全表 8105 字（一级 3500 / 二级 3000 / 三级 1605），避免常用读音组为空
 const allChars = JSON.parse(readFileSync(join(root, 'src/data/gsc8105.json'), 'utf8'));
@@ -157,7 +143,8 @@ allChars.forEach((ch, i) => {
   levelOf[ch] = i < 3500 ? 1 : i < 6500 ? 2 : 3;
   strokeOf[ch] = cnchar.stroke(ch);
   const raw = String(cnchar.spell(ch, 'poly', 'tone', 'low'));
-  const rs = raw.replace(/[()]/g, '').split('|').filter(Boolean);
+  const rs = raw.replace(/[()]/g, '').split('|').filter((py) => /^\p{Script=Latin}+$/u.test(py));
+  if (!rs.length) return;
   readings[ch] = rs;
   for (const py of rs) (pinyinIndex[py] ??= []).push(ch);
 
@@ -215,14 +202,15 @@ for (const k of Object.keys(radicalIndex)) radicalIndex[k].sort(byStroke);
 for (const k of Object.keys(pinyinIndex)) pinyinIndex[k].sort(byLevelThenStroke);
 
 // 组词量大（约 700KB），不进 bundle：按字拆成 public/words/<字>.json 按需加载（同笔画数据的做法）
-const wordsDir = join(root, 'public/words');
-rmSync(wordsDir, { recursive: true, force: true });
-mkdirSync(wordsDir, { recursive: true });
-for (const [ch, groups] of Object.entries(wordsByReading)) {
-  writeFileSync(join(wordsDir, `${ch}.json`), JSON.stringify(groups));
-}
-const out = { radicalIndex, pinyinIndex, readings };
-writeFileSync(join(root, 'src/data/generated.json'), JSON.stringify(out));
+const out = JSON.stringify({ radicalIndex, pinyinIndex, readings });
+const snapshot = gzipSync(JSON.stringify(wordsByReading));
+const sha = (data) => createHash('sha256').update(data).digest('hex');
+writeFileSync(join(root, 'src/data/generated.json'), out);
+writeFileSync(join(root, 'data-src/word-groups.json.gz'), snapshot);
+writeFileSync(join(root, 'data-src/dictionary-lock.json'), JSON.stringify({
+  cedict: sha(readFileSync(cedictPath)), jieba: sha(readFileSync(jiebaPath)),
+  index: sha(out), words: sha(snapshot), count: Object.keys(wordsByReading).length,
+}, null, 2) + '\n');
 console.log(
   `generated.json: ${Object.keys(radicalIndex).length} radicals (${chars.length} chars), ` +
   `${Object.keys(pinyinIndex).length} pinyins, ${Object.keys(wordsByReading).length} chars with words ` +

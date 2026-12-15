@@ -7,7 +7,10 @@ export function loadCharData(ch) {
   if (cache.has(ch)) return cache.get(ch);
   const p = fetchWithin(`/hanzi-data/${encodeURIComponent(ch)}.json`, (res) => {
     if (!res.ok) throw new Error(`no data for ${ch}`);
-    return res.json();
+    return res.json().then((data) => {
+      if (!data?.strokes?.length || data.medians?.length !== data.strokes.length) throw new Error('incomplete strokes');
+      return data;
+    });
   }, 8000)
     .catch((err) => {
       cache.delete(ch); // 失败不缓存，下次可重试

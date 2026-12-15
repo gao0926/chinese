@@ -25,8 +25,14 @@ export default function App() {
   const [volume, setVolume] = useState(null);
   const [view, _setView] = useState(loadView);
   const [toast, setToast] = useState('');
-  const [dictation, setDictation] = useState(null); // { title, chars }
-  const [printing, setPrinting] = useState(null); // { title, chars }
+  const [dictation, setDictation] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const round = useRef(0);
+  const [printing, setPrinting] = useState(null);
+  const start = (task) => {
+    stopSpeech();
+    setDictation({ ...task, id: ++round.current });
+  };
   const toastTimer = useRef(null);
 
   const setView = useCallback((v) => {
@@ -78,12 +84,18 @@ export default function App() {
     <>
       <Header char={char} onSearch={loadChar} view={view} onView={setView} />
       <main>
+        {summary && <button className="btn summary-back" onClick={() => {
+          start(summary);
+          setSummary(null);
+        }}>← 返回听写小结</button>}
         <section className={'detail' + (view === 'cha' ? '' : ' view-off')}>
           <WriterCard
             char={char}
+            reading={info.pinyins[0]}
+            example={info.firstWord}
             active={view === 'cha' && !dictation}
             onNotFound={showToast}
-            onDictate={() => setDictation({ title: '单字听写', chars: [char], volume, single: true })}
+            onDictate={() => start({ title: '单字听写', items: [{ ch: char, volume }], single: true })}
           />
           <InfoCard info={info} onSelect={loadChar} onNotice={showToast} />
         </section>
@@ -91,8 +103,8 @@ export default function App() {
           <Browse
             current={char}
             onSelect={loadChar}
-            onDictate={(title, chars, volume) => setDictation({ title, chars, volume })}
-            onPrint={(title, chars, volume) => setPrinting({ title, chars, volume })}
+            onDictate={start}
+            onPrint={setPrinting}
           />
         </div>
         <div className={view === 'pian' ? '' : 'view-off'}>
@@ -102,9 +114,16 @@ export default function App() {
       {printing && <PrintSheet {...printing} onClose={() => setPrinting(null)} />}
       {dictation && (
         <Dictation
-          {...dictation}
+          key={dictation.id}
+          task={dictation}
+          onStart={start}
+          onPrint={setPrinting}
           onClose={() => setDictation(null)}
-          onPick={(ch) => { setDictation(null); loadChar(ch, dictation.volume); }}
+          onPick={({ ch, volume }, results) => {
+            setSummary({ ...dictation, results });
+            setDictation(null);
+            loadChar(ch, volume);
+          }}
         />
       )}
       <footer>
@@ -120,7 +139,7 @@ export default function App() {
           </button>
         ))}
       </nav>
-      <div id="toast" className={toast ? 'show' : ''}>{toast}</div>
+      <div role="status" id="toast" className={toast ? 'show' : ''}>{toast}</div>
     </>
   );
 }

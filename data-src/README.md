@@ -5,7 +5,8 @@
 词源三级：cnchar 词表（优先）→ jieba 词频表（MIT，某读音不足 6 词时按频次补，
 要求 2–4 字、全在 8105 表内、CEDICT 有词条且非专有名词/粗俗词）→ 脚本内 EXTRA_WORDS 手工兜底
 （姓氏、省份简称、拟声字）。词的逐字读音以 CC-CEDICT 为准归组。
-cedict_ts.u8 与 jieba-dict.txt 首次运行自动下载，不入库。
+正常构建使用已生成的 generated.json 和 word-groups.json.gz（按读音分组，源自 cnchar、jieba、[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict)，衍生词表沿用 CC BY-SA 4.0）。dictionary-lock.json 记录两份源文件与产物的 SHA-256。构建按字比对并修复本地静态资源。
+只有显式运行 npm run build-data 才会重新生成快照。若 data-src 下没有 cedict_ts.u8 与 jieba-dict.txt，会下载当前版本，请先检查新摘要、教学校验和字表变更，再一起提交快照与清单。
 
 # 年级字表数据源
 

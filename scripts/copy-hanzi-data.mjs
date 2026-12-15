@@ -1,31 +1,38 @@
-/**
- * 把 hanzi-writer-data 的按字笔画 JSON 同步到 public/hanzi-data/，
- * 由站点自托管，替代 jsDelivr CDN（大陆访问不稳定）。
- */
-import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+// 对照已锁定的词库快照与 npm lockfile 中的笔画包，按内容修复缺失或损坏的文件。
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const src = join(root, 'node_modules/hanzi-writer-data');
-const dest = join(root, 'public/hanzi-data');
-
-if (!existsSync(src)) {
-  console.error('hanzi-writer-data not installed');
-  process.exit(1);
-}
-
-// 已同步且数量一致则跳过（节省本地反复构建时间）
-const count = (dir) => readdirSync(dir).filter((f) => f.endsWith('.json')).length;
-if (existsSync(dest) && count(dest) >= count(src) - 2) {
-  console.log('hanzi-data already in sync, skip copy');
-  process.exit(0);
-}
-
-mkdirSync(dest, { recursive: true });
-for (const f of readdirSync(src)) {
-  if (f.endsWith('.json') && f !== 'package.json') {
-    cpSync(join(src, f), join(dest, f));
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (name) => readFileSync(join(root, name));
+const lock = JSON.parse(read('data-src/dictionary-lock.json'));
+const archive = read('data-src/word-groups.json.gz');
+for (const [data, expected] of [[archive, lock.words], [read('src/data/generated.json'), lock.index]]) {
+  if (createHash('sha256').update(data).digest('hex') !== expected) {
+    throw new Error('词库快照与摘要不一致，请恢复配套文件或运行 npm run build-data');
   }
 }
-console.log(`copied ${count(dest)} char data files to public/hanzi-data`);
+const words = JSON.parse(gunzipSync(archive));
+if (Object.keys(words).length !== lock.count) throw new Error('词库清单不完整');
+
+function sync(dir, files, getBytes) {
+  const out = join(root, 'public', dir);
+  mkdirSync(out, { recursive: true });
+  let replaced = 0;
+  for (const name of files) {
+    const path = join(out, name);
+    const bytes = getBytes(name);
+    if (existsSync(path) && readFileSync(path).equals(bytes)) continue;
+    writeFileSync(path, bytes);
+    replaced++;
+  }
+  console.log(dir, files.length, '个资源，更新', replaced, '个');
+}
+
+sync('words', Object.keys(words).map((c) => c + '.json'),
+  (name) => Buffer.from(JSON.stringify(words[name.slice(0, -5)])));
+const src = 'node_modules/hanzi-writer-data';
+const names = readdirSync(join(root, src)).filter((f) => f.endsWith('.json') && f !== 'package.json');
+sync('hanzi-data', names, (name) => read(join(src, name)));

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import HanziWriter from 'hanzi-writer';
+import { createWriter } from '../lib/writer';
 import { GRID_LINES, WRITER_STYLE } from './TianGrid';
 import { RADICALS, teachingStrokes } from '../data/radicals';
 import generated from '../data/generated.json';
@@ -34,7 +34,7 @@ function RadicalDemo({ char }) {
     tokenRef.current++;
     let alive = true;
     setFailed(false);
-    writerRef.current = HanziWriter.create(target, char, {
+    writerRef.current = createWriter(target, char, {
       ...WRITER_STYLE,
       width: 132, height: 132, padding: 14,
       strokeAnimationSpeed: 0.9, delayBetweenStrokes: 350,
@@ -48,7 +48,7 @@ function RadicalDemo({ char }) {
       },
       onLoadCharDataError: () => { if (alive) setFailed(true); },
     });
-    return () => { alive = false; tokenRef.current++; writerRef.current = null; stopSpeech(); };
+    return () => { alive = false; tokenRef.current++; writerRef.current?.dispose(); writerRef.current = null; stopSpeech(); };
   }, [char]);
 
   const play = async () => {
@@ -70,11 +70,11 @@ function RadicalDemo({ char }) {
 
   return (
     <div className="radical-demo">
-      <div className="tian mini" onClick={play}>
+      <button className="tian mini" onClick={play} aria-label={`播放${char}的偏旁笔顺`}>
         {GRID_LINES}
         <div ref={targetRef} className="writer-target" />
         {failed && <span className="empty-note demo-failed">笔画数据加载失败</span>}
-      </div>
+      </button>
       <span className="demo-char">{char}</span>
     </div>
   );
@@ -98,14 +98,15 @@ export default function RadicalPark({ onSelect, active }) {
       </div>
       <div className="radical-grid">
         {RADICALS.map((r) => (
-          <div
+          <button
+            aria-pressed={picked === r}
             key={r.name}
             className={'radical-cell' + (picked === r ? ' current' : '')}
             onClick={() => setPicked(picked === r ? null : r)}
           >
             <span className="rg kuaile">{r.g}</span>
             <span className="rn">{r.name}</span>
-          </div>
+          </button>
         ))}
       </div>
       {active && picked && (
@@ -126,7 +127,7 @@ export default function RadicalPark({ onSelect, active }) {
               <h3><span className="dot" style={{ background: 'var(--red)' }} />{picked.related ? `带${picked.name}的字` : `部首索引 · ${picked.key || picked.g}`}（点一个学一个）</h3>
               <div className="chips">
                 {related.map((c) => (
-                  <span key={c} className="chip radical-char" onClick={() => onSelect(c)}>{c}</span>
+                  <button key={c} className="chip radical-char" onClick={() => onSelect(c)}>{c}</button>
                 ))}
               </div>
             </div>

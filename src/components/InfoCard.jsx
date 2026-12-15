@@ -5,7 +5,7 @@ function PinyinGroups({ groups, cap, renderItem, emptyText, onBadge }) {
     const items = (rest.words || rest.chars).slice(0, cap);
     return (
       <div className="word-group" key={py}>
-        <span className="py-badge" onClick={() => onBadge(py)}>{py}</span>
+        <button className="py-badge" onClick={() => onBadge(py)}>{py}</button>
         <div className="chips">
           {items.length === 0
             ? <span className="empty-note">{emptyText}</span>
@@ -35,12 +35,12 @@ export default function InfoCard({ info, onSelect, onNotice }) {
   };
 
   const charChip = (extraClass, bg) => (c) => (
-    <span
+    <button
       key={c}
       className={'chip radical-char ' + extraClass}
       style={bg ? { background: bg } : undefined}
       onClick={() => onSelect(c)}
-    >{c}</span>
+    >{c}</button>
   );
 
   return (
@@ -49,7 +49,7 @@ export default function InfoCard({ info, onSelect, onNotice }) {
         <div className="big-char">{char}</div>
         <div className="pinyins">
           {pinyins.map((py) => (
-            <span className="pinyin" key={py} onClick={() => speakReading(py)}>{py}</span>
+            <button className="pinyin" key={py} onClick={() => speakReading(py)}>{py}</button>
           ))}
         </div>
       </div>
@@ -81,7 +81,7 @@ export default function InfoCard({ info, onSelect, onNotice }) {
               onBadge={speakReading}
               emptyText="这个读音暂时没有收录词语～"
               renderItem={(w) => (
-                <span key={w} className="chip" onClick={() => speak(w)}>{w}</span>
+                <button key={w} className="chip" onClick={() => speak(w)}>{w}</button>
               )}
             />
           )}

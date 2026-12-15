@@ -20,23 +20,29 @@ const curriculumRank = (c) => {
 
 export default function Header({ char, onSearch, view, onView }) {
   const [value, setValue] = useState(char);
+  const [expanded, setExpanded] = useState([]);
   const [ghost, setGhost] = useState('');
   const composing = useRef(false);
 
-  useEffect(() => { setValue(char); setGhost(''); }, [char]);
+  useEffect(() => { setValue(char); setGhost(''); setExpanded([]); }, [char, view]);
 
   // 输入拉丁字母时按拼音查字（lv / lü / shuang1 都认）
-  const candidates = isPinyinQuery(value) ? pinyinLookup(value) : [];
+  const candidates = (isPinyinQuery(value) ? pinyinLookup(value) : [])
+    .map(({ py, chars }) => ({ py, chars: [...chars].sort((a, b) => curriculumRank(a) - curriculumRank(b)) }))
+    .sort((a, b) => curriculumRank(a.chars[0]) - curriculumRank(b.chars[0]));
+
+  const select = (ch) => {
+    setValue(ch);
+    setGhost('');
+    setExpanded([]);
+    onSearch(ch);
+  };
 
   const submit = (v) => {
     const s = String(v ?? value).trim();
-    const c = s.charAt(0);
-    if (isHanzi(c)) onSearch(c);
-    else if (candidates.length) {
-      // 回车选最常用的候选：课本里最早学的字；都不在课本里就取第一组第一个
-      const pool = candidates.flatMap((g) => g.chars.slice(0, 8));
-      onSearch(pool.reduce((best, x) => (curriculumRank(x) < curriculumRank(best) ? x : best), pool[0]));
-    }
+    const c = [...s][0];
+    if (isHanzi(c)) select(c);
+    else if (candidates.length) select(candidates[0].chars[0]);
     // 拼音打错了（无候选）：面板上已有「没有读 xx 的常用字」提示，回车不做别的
     else if (c && !isPinyinQuery(s)) onSearch(c);
   };
@@ -57,7 +63,8 @@ export default function Header({ char, onSearch, view, onView }) {
   const handleChange = (e) => {
     const v = e.target.value;
     setValue(v);
-    if (!composing.current && isHanzi(v.trim().charAt(0))) submit(v);
+    setExpanded([]);
+    if (!composing.current && isHanzi([...v.trim()][0])) submit(v);
   };
 
   return (
@@ -69,10 +76,19 @@ export default function Header({ char, onSearch, view, onView }) {
           <small>跟我一笔一画学汉字</small>
         </h1>
       </div>
-      <div className="search">
+      <div className="search" onKeyDown={(e) => {
+        if (e.key === 'Escape' && !composing.current) {
+          setValue(char);
+          setGhost('');
+          e.currentTarget.querySelector('input').focus();
+        }
+      }} onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget) && isPinyinQuery(value)) setValue(char);
+      }}>
         <input
           value={value}
-          maxLength={8}
+          aria-label="汉字或拼音"
+          maxLength={12}
           placeholder={ghost || '写哪个字？或输拼音'}
           onFocus={handleFocus}
           onBlur={handleBlur}
@@ -81,11 +97,11 @@ export default function Header({ char, onSearch, view, onView }) {
           onCompositionEnd={(e) => {
             composing.current = false;
             const v = e.target.value;
-            if (isHanzi(v.trim().charAt(0))) submit(v);
+            if (isHanzi([...v.trim()][0])) submit(v);
           }}
-          onKeyDown={(e) => e.key === 'Enter' && submit()}
+          onKeyDown={(e) => e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing && submit()}
         />
-        <button onClick={() => submit()}>查一查</button>
+        <button onMouseDown={(e) => e.preventDefault()} onClick={() => submit()}>查一查</button>
         {isPinyinQuery(value) && (
           <div className="py-panel" onMouseDown={(e) => e.preventDefault() /* 别让输入框失焦 */}>
             {candidates.length === 0
@@ -94,10 +110,13 @@ export default function Header({ char, onSearch, view, onView }) {
                 <div className="word-group" key={py}>
                   <span className="py-badge">{py}</span>
                   <div className="chips">
-                    {chars.slice(0, MAX_PER_TONE).map((c) => (
-                      <span key={c} className="chip radical-char" onClick={() => onSearch(c)}>{c}</span>
+                    {(expanded.includes(py) ? chars : chars.slice(0, MAX_PER_TONE)).map((c) => (
+                      <button key={c} className="chip radical-char" onClick={() => select(c)}>{c}</button>
                     ))}
-                    {chars.length > MAX_PER_TONE && <span className="empty-note">… 共 {chars.length} 字</span>}
+                    {chars.length > MAX_PER_TONE && <button className="chip" aria-expanded={expanded.includes(py)} onClick={() => setExpanded((list) =>
+                      list.includes(py) ? list.filter((item) => item !== py) : [...list, py])}>
+                      {expanded.includes(py) ? '收起' : `展开全部 ${chars.length} 字`}
+                    </button>}
                   </div>
                 </div>
               ))}
